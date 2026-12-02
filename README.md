@@ -61,7 +61,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
-| `checkin.window` Check-in opens and closes on its own around each session, with buttons for admins | `feat/checkin-window` | draft | 2026-12-01 | Claude Opus 5.5 / @marcjason2012 |
+| `checkin.window` Check-in opens and closes on its own around each session, with buttons for admins | `feat/checkin-window` | #106 | 2026-12-01 | Claude Opus 5.5 / @marcjason2012 |
 
 ### Planned
 
