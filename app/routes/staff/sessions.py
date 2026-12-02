@@ -1,5 +1,6 @@
-"""Admin sessions page: add, edit, and End session (DATA-014, GAME-021, GAME-026, GAME-110).
-GET and POST /admin/sessions, and POST /admin/sessions/{public_id}/end only (API-001).
+"""Admin sessions page: add, edit, check-in, and End session (DATA-014, GAME-021, GAME-024,
+GAME-026, GAME-027, GAME-110). GET and POST /admin/sessions, and POST
+/admin/sessions/{public_id}/end, /open-checkin, and /close-checkin only (API-001).
 """
 
 import sqlite3
@@ -21,6 +22,17 @@ ENDED_RESUMED = "{title} has ended. The game is on again, and takeaways are open
 ENDED = "{title} has ended. Takeaways are open."
 ENDED_OFF = "{title} has ended. Takeaways are open. The game is still off."
 ALREADY_ENDED = "{title} had already ended. Nothing changed."
+# GAME-021, GAME-024, GAME-027: what an Open or Close check-in press did.
+CHECKIN_NOTICES = {
+    sessions.OPENED: "Check-in for {title} is open.",
+    sessions.ALREADY_OPEN: "Check-in for {title} was already open. Nothing changed.",
+    sessions.OPENS_ON_ITS_OWN: (
+        "{title} has a start time, so check-in opens on its own. Nothing changed."
+    ),
+    sessions.CANT_REOPEN: "Check-in for {title} has closed and can't open again.",
+    sessions.CLOSED_NOW: "Check-in for {title} is closed.",
+    sessions.ALREADY_CLOSED: "Check-in for {title} was already closed. Nothing changed.",
+}
 
 router = APIRouter()
 Admin = Annotated[CurrentStaff, Depends(require_role("admin"))]
@@ -28,16 +40,27 @@ Db = Annotated[sqlite3.Connection, Depends(get_db)]
 Form = Annotated[dict[str, str], Depends(read_form)]
 
 
+def _time_label(utc: str, timezone: str) -> str:
+    local = sessions.to_local(utc, timezone)
+    return f"{local.hour % 12 or 12}:{local:%M} {local:%p}"
+
+
 def _start_label(starts_at: str, timezone: str) -> str:
     local = sessions.to_local(starts_at, timezone)
-    hour = local.hour % 12 or 12
-    return f"{local:%a %b} {local.day}, {hour}:{local:%M} {local:%p}"
+    return f"{local:%a %b} {local.day}, {_time_label(starts_at, timezone)}"
 
 
-def _row(session: sessions.Session, timezone: str) -> dict:
-    row = {"session": session, "start_label": None, "start_value": ""}
+def _row(session: sessions.Session, timezone: str, now: str) -> dict:
+    row = {
+        "session": session,
+        "start_label": None,
+        "start_value": "",
+        "checkin": sessions.checkin_status(session, now),
+        "opens_label": None,
+    }
     if session.starts_at:
         row["start_label"] = _start_label(session.starts_at, timezone)
+        row["opens_label"] = _time_label(sessions.checkin_opens_at(session), timezone)
         row["start_value"] = sessions.to_local(session.starts_at, timezone).strftime(
             sessions.LOCAL_INPUT_FORMAT
         )
@@ -56,10 +79,11 @@ def _page(
 ) -> Response:
     timezone = request.app.state.config["game"]["timezone"]
     token = csrf.token_for(request)
+    now = sessions.now_utc()
     context = {
         "csrf_token": token,
         "state": game_state.current_state(conn),
-        "rows": [_row(s, timezone) for s in sessions.list_all(conn)],
+        "rows": [_row(s, timezone, now) for s in sessions.list_all(conn)],
         "title_max": sessions.TITLE_MAX_CHARS,
         "auto_pause": request.app.state.config["game"]["auto_pause_schedule"],
         "notice": notice,
@@ -129,3 +153,37 @@ def end_session(request: Request, staff: Admin, conn: Db, public_id: str):
         notice = ENDED
     # API-002: the same page either way. HTMX picks out the list with hx-select.
     return _page(request, conn, notice=notice.format(title=result.title))
+
+
+def _checkin_press(request: Request, conn: sqlite3.Connection, press) -> Response:
+    try:
+        change = press()
+    except sessions.SessionNotFound:
+        return _page(
+            request, conn, status_code=404, error_code="NOT_FOUND", message=NOT_FOUND
+        )
+    notice = CHECKIN_NOTICES[change.result].format(title=change.title)
+    # API-002: the same page either way. HTMX picks out the list with hx-select.
+    return _page(request, conn, notice=notice)
+
+
+@router.post(
+    "/admin/sessions/{public_id}/open-checkin",
+    dependencies=[Depends(csrf.require_csrf)],
+)
+def open_checkin(request: Request, staff: Admin, conn: Db, public_id: str):
+    # GAME-027: only for a session with no start time. The service says if nothing changed.
+    return _checkin_press(
+        request, conn, lambda: sessions.open_checkin(conn, public_id, staff.id)
+    )
+
+
+@router.post(
+    "/admin/sessions/{public_id}/close-checkin",
+    dependencies=[Depends(csrf.require_csrf)],
+)
+def close_checkin(request: Request, staff: Admin, conn: Db, public_id: str):
+    # GAME-024: early, or before it opens. It stays closed.
+    return _checkin_press(
+        request, conn, lambda: sessions.close_checkin(conn, public_id, staff.id)
+    )

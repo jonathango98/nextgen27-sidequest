@@ -1,5 +1,5 @@
-"""Conference sessions: the admin's list, End session, and auto-pause (DATA-014, GAME-021,
-GAME-026, GAME-107, OPS-002).
+"""Conference sessions: the admin's list, check-in open and close, End session, and auto-pause
+(DATA-014, GAME-021, GAME-024, GAME-026, GAME-027, GAME-107, OPS-002).
 
 Start times are typed in venue time (GAME-105) and saved in UTC (DATA-004). Only admins see them
 (DATA-014). Every change writes an audit row in the same transaction (ARCH-040, ARCH-050).
@@ -8,7 +8,7 @@ Start times are typed in venue time (GAME-105) and saved in UTC (DATA-004). Only
 import secrets
 import sqlite3
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from app.auth.signup import PUBLIC_ID_CHARS, PUBLIC_ID_LENGTH
@@ -24,7 +24,27 @@ PREVIEW_SESSION = "Example Session 2"
 # An ended session, so players can write takeaways on the preview right away (journal.share-review).
 PREVIEW_ENDED_SESSION = "Example Ended Session"
 
-_COLUMNS = "id, public_id, title, starts_at, checkin_open_minutes, ended_at"
+_COLUMNS = (
+    "id, public_id, title, starts_at, checkin_open_minutes, ended_at,"
+    " checkin_opened_at, checkin_closed_at"
+)
+
+# Check-in status (GAME-021, GAME-024, GAME-027). Worked out from stored times on each request,
+# so nothing has to run at the moment check-in opens or closes.
+SCHEDULED = "scheduled"  # has a start time, and check-in opens on its own later
+NOT_OPENED = "not_opened"  # no start time, and nobody has pressed Open check-in
+OPEN = "open"
+CLOSED = "closed"
+
+# What an Open or Close check-in press did.
+OPENED = "opened"
+ALREADY_OPEN = "already_open"
+OPENS_ON_ITS_OWN = (
+    "opens_on_its_own"  # has a start time, so there is nothing to open by hand
+)
+CANT_REOPEN = "cant_reopen"
+CLOSED_NOW = "closed_now"
+ALREADY_CLOSED = "already_closed"
 
 
 class SessionError(ValueError):
@@ -50,6 +70,8 @@ class Session:
     starts_at: str | None
     checkin_open_minutes: int | None
     ended_at: str | None
+    checkin_opened_at: str | None
+    checkin_closed_at: str | None
 
 
 @dataclass(frozen=True)
@@ -57,6 +79,12 @@ class Ended:
     title: str
     ended: bool  # False when it had already ended, so nothing changed
     resumed: bool  # the game went from paused to on
+
+
+@dataclass(frozen=True)
+class CheckinChange:
+    title: str
+    result: str  # one of OPENED, ALREADY_OPEN, ... above
 
 
 def _session(row: sqlite3.Row) -> Session:
@@ -246,6 +274,99 @@ def end(conn: sqlite3.Connection, public_id: str, admin_id: int) -> Ended:
         raise
     conn.execute("COMMIT")
     return Ended(session.title, ended=True, resumed=resumed)
+
+
+def checkin_opens_at(session: Session) -> str | None:
+    """When check-in opens on its own, in UTC: the start time minus the check-in minutes
+    (GAME-021). None for a session with no start time (GAME-027)."""
+    if session.starts_at is None:
+        return None
+    start = datetime.strptime(session.starts_at, UTC_FORMAT)
+    # DATA-014's CHECK makes the minutes present whenever there is a start time.
+    opens = start - timedelta(minutes=session.checkin_open_minutes)
+    return opens.strftime(UTC_FORMAT)
+
+
+def checkin_status(session: Session, now: str) -> str:
+    """Whether check-in is open right now, from stored times only. `now` is UTC_FORMAT text.
+
+    Closed by hand or by End session stays closed (GAME-024, GAME-026). With a start time, it is
+    open from the check-in minutes before the start until the start (GAME-021, GAME-024). With
+    no start time, it is open once an admin pressed Open check-in (GAME-027).
+    """
+    if session.ended_at is not None or session.checkin_closed_at is not None:
+        return CLOSED
+    if session.starts_at is None:
+        return OPEN if session.checkin_opened_at is not None else NOT_OPENED
+    # UTC_FORMAT sorts as text, so plain string compares are time compares.
+    if now >= session.starts_at:
+        return CLOSED
+    return OPEN if now >= checkin_opens_at(session) else SCHEDULED
+
+
+def _checkin_change(
+    conn: sqlite3.Connection,
+    public_id: str,
+    admin_id: int,
+    now: str | None,
+    decide,
+) -> CheckinChange:
+    # ARCH-013: IMMEDIATE takes the write lock first, so two admins pressing at once queue and
+    # the second sees what the first did.
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        session = _find(conn, public_id)
+        result = decide(conn, session, now or now_utc())
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return CheckinChange(session.title, result)
+
+
+def open_checkin(
+    conn: sqlite3.Connection, public_id: str, admin_id: int, now: str | None = None
+) -> CheckinChange:
+    """Open check-in by hand (GAME-027). Only for a session with no start time: one with a start
+    time opens on its own (GAME-021). Once closed, check-in never opens again, so the order
+    players checked in stays clean for the first-come points (GAME-025). A press that changes
+    nothing writes nothing, so a stale tab is harmless.
+    """
+
+    def decide(conn, session, now):
+        if session.starts_at is not None:
+            return OPENS_ON_ITS_OWN
+        status = checkin_status(session, now)
+        if status == OPEN:
+            return ALREADY_OPEN
+        if status == CLOSED:
+            return CANT_REOPEN
+        conn.execute(
+            "UPDATE session SET checkin_opened_at = ? WHERE id = ?", (now, session.id)
+        )
+        _audit(conn, admin_id, "checkin_open", session.id)
+        return OPENED
+
+    return _checkin_change(conn, public_id, admin_id, now, decide)
+
+
+def close_checkin(
+    conn: sqlite3.Connection, public_id: str, admin_id: int, now: str | None = None
+) -> CheckinChange:
+    """Close check-in by hand, early or before it opens (GAME-024). It stays closed. A session
+    whose check-in is already closed changes nothing.
+    """
+
+    def decide(conn, session, now):
+        if checkin_status(session, now) == CLOSED:
+            return ALREADY_CLOSED
+        conn.execute(
+            "UPDATE session SET checkin_closed_at = ? WHERE id = ?", (now, session.id)
+        )
+        _audit(conn, admin_id, "checkin_close", session.id)
+        return CLOSED_NOW
+
+    return _checkin_change(conn, public_id, admin_id, now, decide)
 
 
 def apply_auto_pause(conn: sqlite3.Connection, now: str, enabled: bool) -> bool:
