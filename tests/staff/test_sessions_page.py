@@ -1,7 +1,10 @@
+from datetime import UTC, datetime, timedelta
+
 from playwright.sync_api import Page, expect
 
 from app.config import load_config
 from app.db import connect
+from app.services import sessions
 from app.services.game_state import set_state
 from app.services.staff import create_account
 
@@ -107,3 +110,82 @@ def test_game_026_admin_adds_edits_and_ends_a_session_at_min_width(
     # is a real console error (ENG-045).
     assert [e for e in errors if "status of 400 " not in e] == []
     assert len(errors) <= 1
+
+
+def test_game_027_admin_opens_and_closes_check_in_at_min_width(
+    page: Page, live_server, test_db_path, browser_name, tmp_path
+):
+    # The test server's database is shared, so each browser gets its own admin and sessions.
+    username = f"test-admin-checkin-{browser_name}"
+    untimed = f"Example Session 2 {browser_name}"
+    timed = f"Example Session 3 {browser_name}"
+    scheduled = f"Example Session 4 {browser_name}"
+    now = datetime.now(UTC)
+    conn = connect(test_db_path)
+    admin_id = create_account(conn, username, FAKE_PASSWORD, "admin")
+    sessions.add(conn, sessions.Details(untimed, None, None), admin_id)
+    # Starts in 2 hours with check-in 3 hours before, so it is open for the whole test run
+    # without reaching the start time, which would pause the shared test server (GAME-107).
+    start = (now + timedelta(hours=2)).strftime(sessions.UTC_FORMAT)
+    sessions.add(conn, sessions.Details(timed, start, 180), admin_id)
+    later = (now + timedelta(days=2)).strftime(sessions.UTC_FORMAT)
+    sessions.add(conn, sessions.Details(scheduled, later, 15), admin_id)
+    conn.close()
+    errors = []
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+
+    page.goto(f"{live_server}/staff/login")
+    page.get_by_label("Username").fill(username)
+    page.get_by_label("Password").fill(FAKE_PASSWORD)
+    page.get_by_role("button", name="Log in").click()
+    page.wait_for_url(f"{live_server}/admin")
+    page.goto(f"{live_server}/admin/sessions")
+
+    def card(title):
+        return page.locator("article", has=page.get_by_role("heading", name=title))
+
+    # GAME-021: a timed session opens on its own, and says when.
+    expect(card(timed).locator("[data-checkin]")).to_have_text(
+        "Check-in is open. It closes at the start time."
+    )
+    expect(card(scheduled).locator("[data-checkin]")).to_contain_text(
+        "Check-in opens on its own at"
+    )
+    expect(card(scheduled).get_by_role("button", name="Open check-in")).to_have_count(0)
+    _fits(page)
+    page.screenshot(path=tmp_path / "checkin-list.png", full_page=True)
+
+    # GAME-027: no start time, so an admin opens it by hand. HTMX swaps the list in place.
+    page.evaluate("window.noReload = true")
+    card(untimed).get_by_role("button", name="Open check-in").click()
+    expect(page.get_by_role("status")).to_contain_text(
+        f"Check-in for {untimed} is open."
+    )
+    expect(card(untimed).locator("[data-checkin]")).to_have_text(
+        "Check-in is open. It stays open until you close it."
+    )
+    assert page.evaluate("window.noReload === true")
+    _fits(page)
+    page.screenshot(path=tmp_path / "checkin-opened.png", full_page=True)
+
+    # GAME-024: closing asks first, and it stays closed.
+    page.once("dialog", lambda dialog: dialog.accept())
+    card(untimed).get_by_role("button", name="Close check-in").click()
+    expect(card(untimed).locator("[data-checkin]")).to_have_text("Check-in is closed.")
+    expect(card(untimed).get_by_role("button", name="Open check-in")).to_have_count(0)
+    _fits(page)
+    page.screenshot(path=tmp_path / "checkin-closed.png", full_page=True)
+
+    # OPS-006: open check-in while paused warns that scans are refused.
+    _set(test_db_path, "paused")
+    try:
+        page.goto(f"{live_server}/admin/sessions")
+        expect(card(timed).locator("[data-checkin-warning]")).to_have_text(
+            "The game is paused, so check-in scans are refused."
+        )
+        _fits(page)
+        page.screenshot(path=tmp_path / "checkin-paused.png", full_page=True)
+    finally:
+        _set(test_db_path, "on")
+
+    assert errors == []

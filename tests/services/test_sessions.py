@@ -11,9 +11,13 @@ from app.services.sessions import (
     SessionError,
     SessionNotFound,
     add,
+    checkin_opens_at,
+    checkin_status,
+    close_checkin,
     edit,
     end,
     list_all,
+    open_checkin,
     read_details,
     seed_preview,
 )
@@ -310,6 +314,157 @@ def test_arch_040_end_session_saves_all_or_nothing(conn, monkeypatch):
     assert _row(conn, session.public_id)["ended_at"] is None
     assert current_state(conn) == "paused"
     assert _audit(conn) == [("session_add", "session")]
+
+
+# GAME-021, GAME-024, GAME-027: check-in opens and closes. FORM starts 09:30 venue time, which is
+# 15:30 UTC, and check-in opens 15 minutes before.
+START = "2027-03-06T15:30:00Z"
+BEFORE_OPEN = "2027-03-06T15:14:59Z"
+OPENS = "2027-03-06T15:15:00Z"
+JUST_BEFORE_START = "2027-03-06T15:29:59Z"
+UNTIMED = {"title": "Example Session 2"}
+
+
+def _fresh(conn, public_id):
+    return next(s for s in list_all(conn) if s.public_id == public_id)
+
+
+def test_game_021_check_in_opens_the_set_minutes_before_the_start(conn):
+    session = _add(conn)
+    assert session.starts_at == START
+    assert checkin_opens_at(session) == OPENS
+    assert checkin_status(session, BEFORE_OPEN) == sessions.SCHEDULED
+    assert checkin_status(session, OPENS) == sessions.OPEN
+    assert checkin_status(session, JUST_BEFORE_START) == sessions.OPEN
+
+
+def test_game_024_check_in_closes_on_its_own_at_the_start_time(conn):
+    session = _add(conn)
+    assert checkin_status(session, START) == sessions.CLOSED
+    assert checkin_status(session, "2027-03-06T18:00:00Z") == sessions.CLOSED
+
+
+def test_game_021_opening_on_its_own_writes_nothing(conn):
+    # Worked out from stored times, so no row changes and no audit row at the open time.
+    session = _add(conn)
+    checkin_status(session, OPENS)
+    row = _row(conn, session.public_id)
+    assert (row["checkin_opened_at"], row["checkin_closed_at"]) == (None, None)
+    assert _audit(conn) == [("session_add", "session")]
+
+
+def test_game_027_no_start_time_means_no_automatic_check_in(conn):
+    session = _add(conn, UNTIMED)
+    assert checkin_opens_at(session) is None
+    assert checkin_status(session, OPENS) == sessions.NOT_OPENED
+
+
+def test_game_027_admin_opens_check_in_by_hand(conn):
+    session = _add(conn, UNTIMED)
+    change = open_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=OPENS)
+    assert (change.title, change.result) == ("Example Session 2", sessions.OPENED)
+    assert _row(conn, session.public_id)["checkin_opened_at"] == OPENS
+    # GAME-027: it stays open, however late it gets, until someone closes it.
+    later = "2027-03-08T23:00:00Z"
+    assert checkin_status(_fresh(conn, session.public_id), later) == sessions.OPEN
+    assert _audit(conn)[-1] == ("checkin_open", "session")
+
+
+def test_game_027_opening_twice_changes_nothing(conn):
+    session = _add(conn, UNTIMED)
+    open_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=OPENS)
+    audit_rows = _audit(conn)
+    change = open_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=START)
+    assert change.result == sessions.ALREADY_OPEN
+    assert _row(conn, session.public_id)["checkin_opened_at"] == OPENS
+    assert _audit(conn) == audit_rows
+
+
+def test_game_027_a_session_with_a_start_time_is_not_opened_by_hand(conn):
+    session = _add(conn)
+    change = open_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=BEFORE_OPEN)
+    assert change.result == sessions.OPENS_ON_ITS_OWN
+    assert _row(conn, session.public_id)["checkin_opened_at"] is None
+    assert _audit(conn) == [("session_add", "session")]
+
+
+def test_game_024_admin_closes_check_in_early(conn):
+    session = _add(conn)
+    change = close_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=OPENS)
+    assert change.result == sessions.CLOSED_NOW
+    assert _row(conn, session.public_id)["checkin_closed_at"] == OPENS
+    fresh = _fresh(conn, session.public_id)
+    assert checkin_status(fresh, JUST_BEFORE_START) == sessions.CLOSED
+    assert _audit(conn)[-1] == ("checkin_close", "session")
+
+
+def test_game_024_admin_closes_check_in_before_it_opens(conn):
+    # "Whenever they choose": closed before the window, it never opens.
+    session = _add(conn)
+    close_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=BEFORE_OPEN)
+    fresh = _fresh(conn, session.public_id)
+    assert checkin_status(fresh, OPENS) == sessions.CLOSED
+
+
+def test_game_027_admin_closes_hand_opened_check_in(conn):
+    session = _add(conn, UNTIMED)
+    open_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=OPENS)
+    close_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=START)
+    fresh = _fresh(conn, session.public_id)
+    assert checkin_status(fresh, START) == sessions.CLOSED
+
+
+@pytest.mark.parametrize("closed_by", ["admin", "end"])
+def test_game_027_closed_check_in_does_not_open_again(conn, closed_by):
+    # GAME-025: a second opening would muddle the first-come order.
+    session = _add(conn, UNTIMED)
+    open_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=OPENS)
+    if closed_by == "admin":
+        close_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=START)
+    else:
+        end(conn, session.public_id, FAKE_ADMIN_ID)
+    audit_rows = _audit(conn)
+    change = open_checkin(conn, session.public_id, FAKE_ADMIN_ID)
+    assert change.result == sessions.CANT_REOPEN
+    assert _row(conn, session.public_id)["checkin_opened_at"] == OPENS
+    assert _audit(conn) == audit_rows
+
+
+@pytest.mark.parametrize("now", [START, "2027-03-06T18:00:00Z"])
+def test_game_024_closing_already_closed_check_in_changes_nothing(conn, now):
+    session = _add(conn)
+    change = close_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=now)
+    assert change.result == sessions.ALREADY_CLOSED
+    assert _row(conn, session.public_id)["checkin_closed_at"] is None
+    assert _audit(conn) == [("session_add", "session")]
+
+
+def test_game_024_ended_session_check_in_is_closed(conn):
+    session = _add(conn)
+    end(conn, session.public_id, FAKE_ADMIN_ID)
+    fresh = _fresh(conn, session.public_id)
+    assert checkin_status(fresh, OPENS) == sessions.CLOSED
+    change = close_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=OPENS)
+    assert change.result == sessions.ALREADY_CLOSED
+
+
+@pytest.mark.parametrize("press", [open_checkin, close_checkin])
+def test_game_110_check_in_press_on_unknown_session_is_refused(conn, press):
+    with pytest.raises(SessionNotFound):
+        press(conn, "nosuchsession", FAKE_ADMIN_ID)
+    assert _audit(conn) == []
+
+
+def test_arch_040_check_in_press_saves_all_or_nothing(conn, monkeypatch):
+    session = _add(conn, UNTIMED)
+
+    def broken_audit(*args, **kwargs):
+        raise RuntimeError("audit write failed")
+
+    monkeypatch.setattr(sessions, "_audit", broken_audit)
+    with pytest.raises(RuntimeError):
+        open_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=OPENS)
+    assert _row(conn, session.public_id)["checkin_opened_at"] is None
 
 
 # ENG-113: the PR preview seed.
