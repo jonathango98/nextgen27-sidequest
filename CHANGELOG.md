@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-01 · feat/checkin-window · Claude Opus 5.5 / @marcjason2012
+
+- What: Claims `checkin.window`. Check-in opens by itself a set number of minutes before a session starts and closes at the start time. A session with no start time gets an Open check-in button, and an admin can close check-in for any session.
+- Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054). Unlocks `checkin.hall`.
+- Rule IDs: GAME-021, GAME-024, GAME-027, OPS-006, ENG-101, ENG-108
+- Status: Started
+- PR: draft
+
 ## 2026-12-08 · feat/explore-booths · Claude Opus 5.5 / @OwenTjandra
 
 - What: Builds `explore.booths`. Migration 0014 adds `booth` (unique name, ignoring case), `booth_visit` with `UNIQUE (player_id, booth_id)` (DATA-024), and `hidden_item` with a unique positive `item_number` and a trigger so a claimed item never changes (DATA-025). `hidden_item` has no location column (SAFE-010). New `/admin/booths` (add, rename) and `/admin/hidden-items` (add a number, remove an unclaimed one) pages with tiles on the admin console, each change with an audit row (ARCH-050). Booths are never deleted, since visits point to them. The usher console gets a booth picker kept in the address (`/usher?booth=N`). With a booth picked, a scan posts to `POST /usher/booth`, which checks the code on the server (ARCH-026), saves the visit and pays `points.booth_visit` through the one points service in one transaction (GAME-041, AI-041), and refuses a second visit with 409 `ALREADY_DONE` and a paused or off game with 423 (GAME-102). `booth_visit` and `hidden_item` join the retention cleanup, and `booth` is kept (SAFE-014). Claiming hidden items is the `explore.items` piece, and booth questions are `explore.booth-answers`. Preview seed: N/A, the hand test has Test Admin add the booths, and previews already have Test Usher and Test Player 1. Checked at 360px in Chromium and WebKit.
