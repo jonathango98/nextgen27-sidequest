@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054). Unlocks `checkin.hall`.
 - Rule IDs: GAME-021, GAME-024, GAME-027, OPS-006, ENG-101, ENG-108
 - Status: Started
-- PR: draft
+- PR: #106
 
 ## 2026-12-08 · feat/explore-booths · Claude Opus 5.5 / @OwenTjandra
 
