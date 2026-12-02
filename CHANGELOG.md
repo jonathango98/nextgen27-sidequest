@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-01 · feat/checkin-window · Claude Opus 5.5 / @marcjason2012
 
-- What: Claims `checkin.window`. Check-in opens by itself a set number of minutes before a session starts and closes at the start time. A session with no start time gets an Open check-in button, and an admin can close check-in for any session.
-- Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054). Unlocks `checkin.hall`.
-- Rule IDs: GAME-021, GAME-024, GAME-027, OPS-006, ENG-101, ENG-108
-- Status: Started
+- What: Builds `checkin.window`. Check-in status is worked out from stored times on each request, so nothing runs at the moment it changes: a session with a start time is open from `checkin_open_minutes` before `starts_at` until `starts_at`. A session with no start time is open once an admin presses Open check-in (`POST /admin/sessions/{id}/open-checkin`). `POST /admin/sessions/{id}/close-checkin` closes it any time, even before it opens, and asks first. Closed check-in never opens again, so the first-come order stays clean for `checkin.hall` (GAME-025). Presses that change nothing say so and write nothing. Each real press writes a `checkin_open` or `checkin_close` audit row. The Sessions page shows the status on each card, its button on its own row, and a warning when check-in is open but the game is paused or off (OPS-006). Both routes are already in 06. No schema change: the columns came with migration 0007. Preview seed: N/A, previews already have Example Session 2 with no start time, and the hand test adds Example Session 1. Tests: 17 service tests, 14 route tests, and a browser test at 360px in Chromium and WebKit, no console errors.
+- Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054). Unlocks `checkin.hall`. Mismatch for Jonathan: GAME-024 (since DEC-070) says check-in closes at the close time on the hall check-in link, but this piece's tree text and try_it, and the `starts_at` row in `05-data-model.md`, still say it closes at the start time (DEC-057). This PR closes at the start time, as the tree says. `checkin.hall` can add the hall link close time. @marcjason2012 chose this.
+- Rule IDs: GAME-021, GAME-024, GAME-025, GAME-026, GAME-027, OPS-006, ARCH-050, API-002, UI-002, AI-042, AI-044, ENG-101, ENG-108, ENG-113
+- Status: Done
 - PR: #106
 
 ## 2026-12-08 · feat/explore-booths · Claude Opus 5.5 / @OwenTjandra
