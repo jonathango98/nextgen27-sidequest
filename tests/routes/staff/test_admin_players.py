@@ -258,6 +258,30 @@ def test_data_012_admin_changes_a_church(client, db_path):
     assert "Church changed." in client.get(response.headers["location"]).text
 
 
+def test_data_012_player_sees_the_new_church_in_the_home_menu(
+    client, db_path, fake_pin
+):
+    _log_in(client)
+    player = _player(db_path)
+    church_c = _church_id(db_path, "Example Church C")
+    conn = connect(db_path)
+    conn.execute("UPDATE church SET is_hidden = 0 WHERE id = ?", (church_c,))
+    conn.close()
+    _move(client, player["public_id"], church_c)
+    logged_in = _post(
+        client,
+        "/login",
+        {
+            "first_name": "Test",
+            "last_name": "Player 1",
+            "church_id": str(church_c),
+            "pin": fake_pin,
+        },
+    )
+    assert logged_in.status_code == 303
+    assert '<p class="menu-label">Test · Example Church C</p>' in client.get("/").text
+
+
 def test_data_016_church_change_refuses_a_name_already_at_that_church(client, db_path):
     _log_in(client)
     player = _player(db_path)

@@ -17,12 +17,14 @@ Player = Annotated[CurrentPlayer, Depends(get_current_player)]
 Db = Annotated[sqlite3.Connection, Depends(get_db)]
 
 
-def first_name(conn: sqlite3.Connection, public_id: str) -> str | None:
-    # UI-036, DEC-062: "Hi, <first name>". The player's own first name, shown only to them.
-    row = conn.execute(
-        "SELECT first_name FROM player WHERE public_id = ?", (public_id,)
+def own_details(conn: sqlite3.Connection, public_id: str) -> sqlite3.Row | None:
+    # UI-036, DEC-062: "Hi, <first name>", and their church in the settings menu, so they can
+    # check an admin's church fix (DATA-012). Their own details, shown only to them (SAFE-004).
+    return conn.execute(
+        "SELECT p.first_name, c.name AS church FROM player p"
+        " JOIN church c ON c.id = p.church_id WHERE p.public_id = ?",
+        (public_id,),
     ).fetchone()
-    return row["first_name"] if row else None
 
 
 @router.get("/")
@@ -30,9 +32,11 @@ def home(request: Request, player: Player, conn: Db):
     # ARCH-038: the log out form needs a CSRF token.
     token = csrf.token_for(request)
     cfg = request.app.state.config
+    me = own_details(conn, player.public_id)
     context = {
         "score": player.score,
-        "first_name": first_name(conn, player.public_id),
+        "first_name": me["first_name"] if me else None,
+        "church": me["church"] if me else None,
         # GAME-085, DEC-073: own place or top percent, only if the switch is on.
         "standing": leaderboards.own_standing(
             conn, cfg["leaderboard"], player.public_id

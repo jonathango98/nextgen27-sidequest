@@ -104,5 +104,10 @@ def test_game_110_admin_resets_a_pin_and_fixes_a_church_at_min_width(
     page.get_by_label("PIN").fill(new_pin)
     page.get_by_role("button", name="Log in").click()
     page.wait_for_url(f"{live_server}/")
+    # UI-036: the settings menu shows the player's first name and church (DATA-012). The test
+    # server always serves Test Player 1's Home, so this checks the menu, not this player.
+    page.get_by_label("Settings").click()
+    expect(page.locator(".menu-label")).to_contain_text("Test · Example Church")
+    _shot(page, tmp_path / "home-menu.png")
 
     assert errors == []
