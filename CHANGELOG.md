@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-07 · feat/admin-players · Claude Opus 5.5 / @jonathango98
 
-- What: Claims `admin.players` from the feature tree: admins search for a player, see their account details, reset a locked PIN after a badge check, and fix their church, with an audit row for each change.
+- What: Builds `admin.players`. New `/admin/players` page (Players tile on the admin console): an admin searches by name, live with HTMX, and sees full last name, church, score, and a Locked tag, never the under-18 answer or PIN hash. Reset PIN: after the badge check, the player types a new PIN twice on the admin's phone, which unlocks the account and starts the tries from 0 (DEC-084). Change church: only a church in the sign-up list, and a name already at that church is refused by the DATA-016 index. Both write audit rows with IDs only (`pin_reset`, `church_fix`). The Home settings menu now shows the player's own first name and church, so a church fix can be checked on their phone. Also fixes SAFE-022: a locked account now unlocks itself after `auth.auto_unlock_minutes`, which the code never did before. `foundation/03-safety-privacy.md` 1.7.0 rewords SAFE-044 and `foundation/13-decisions.md` 1.42.0 logs DEC-084 (protected, needs Jonathan's approval, ENG-080, ENG-087). Preview seed: N/A, previews already have Test Admin, Test Usher, Test Player 1, and Example Churches A to C. Checked at 360px in Chromium and WebKit.
 - Why: Next ready piece, due 2026-12-11. Unlocks `admin.award-revoke`.
-- Rule IDs: GAME-110, SAFE-004, SAFE-028, SAFE-023, SAFE-044, DEC-004, ARCH-050, DATA-012, ENG-101.
-- Status: Started
+- Rule IDs: GAME-110, SAFE-004, SAFE-021, SAFE-022, SAFE-023, SAFE-028, SAFE-044, DEC-004, DEC-084, ARCH-050, DATA-012, DATA-016, UI-036.
+- Status: Done
 - PR: #107
 
 ## 2026-11-21 · feat/admin-setup · Claude Opus 5.5 / @OwenTjandra
