@@ -50,8 +50,11 @@ def clean_query(query: str) -> str:
     return " ".join(query.split())[:QUERY_MAX_CHARS]
 
 
-def search(conn: sqlite3.Connection, query: str) -> tuple[list[PlayerForUsher], bool]:
-    """Players whose first, last, or full name starts with the query, and whether there are more."""
+def matching(
+    conn: sqlite3.Connection, query: str, select: str
+) -> tuple[list[sqlite3.Row], bool]:
+    """Rows of `select` (aliases p and c) whose first, last, or full name starts with the query,
+    and whether there are more. The caller's `select` decides which columns a role may see."""
     query = clean_query(query)
     if not query:
         return [], False  # never a way to list every player
@@ -59,14 +62,20 @@ def search(conn: sqlite3.Connection, query: str) -> tuple[list[PlayerForUsher], 
     escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     pattern = f"{escaped}%"
     rows = conn.execute(
-        f"{_SELECT} WHERE p.first_name LIKE ? ESCAPE '\\'"
+        f"{select} WHERE p.first_name LIKE ? ESCAPE '\\'"
         " OR p.last_name LIKE ? ESCAPE '\\'"
         " OR p.first_name || ' ' || p.last_name LIKE ? ESCAPE '\\'"
         " ORDER BY p.first_name COLLATE NOCASE, p.last_name COLLATE NOCASE, c.name"
         " LIMIT ?",
         (pattern, pattern, pattern, RESULTS_MAX + 1),
     ).fetchall()
-    return [_from_row(row) for row in rows[:RESULTS_MAX]], len(rows) > RESULTS_MAX
+    return rows[:RESULTS_MAX], len(rows) > RESULTS_MAX
+
+
+def search(conn: sqlite3.Connection, query: str) -> tuple[list[PlayerForUsher], bool]:
+    """Players whose first, last, or full name starts with the query, and whether there are more."""
+    rows, more = matching(conn, query, _SELECT)
+    return [_from_row(row) for row in rows], more
 
 
 def find(conn: sqlite3.Connection, public_id: str) -> PlayerForUsher | None:

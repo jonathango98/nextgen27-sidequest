@@ -1,0 +1,85 @@
+{% extends "player/plain.html" %}
+
+{% set role_label = "Admin" %}
+{% set back = ("/admin", "Admin") %}
+
+{% block title %}Players · Side Quest{% endblock %}
+
+{% block content %}
+  <div class="stack">
+    <h1>players.</h1>
+    {% if notice %}<p class="card" role="status">{{ notice }}</p>{% endif %}
+    {% if error_code %}{% include "partials/error.html" %}{% endif %}
+
+    {% if picked %}
+      {# SAFE-004: admins see the full last name. Never the under-18 answer or the PIN (SAFE-021). #}
+      <article class="card player-card" data-player-card>
+        <div class="title-row">
+          <h2>{{ picked.first_name }} {{ picked.last_name }}</h2>
+          {% if picked.is_locked %}<span class="chip">Locked</span>{% endif %}
+        </div>
+        <p>{{ picked.church }}</p>
+        <p>{{ picked.score }} points</p>
+      </article>
+
+      <div class="session-actions">
+        {# SAFE-023, SAFE-044: the admin checks the badge, then the player types the new PIN on this phone. #}
+        <details class="session-edit">
+          <summary class="button button-secondary">Reset PIN</summary>
+          <form class="form" method="post" action="/admin/players/{{ picked.public_id | urlencode }}/reset-pin">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <p class="hint">Check their badge. Then they type the new PIN.</p>
+            <label for="pin">New PIN</label>
+            <input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{{ '{' }}{{ pin_digits }}{{ '}' }}" maxlength="{{ pin_digits }}" autocomplete="new-password" required>
+            <label for="pin_again">PIN again</label>
+            <input id="pin_again" name="pin_again" type="password" inputmode="numeric" pattern="[0-9]{{ '{' }}{{ pin_digits }}{{ '}' }}" maxlength="{{ pin_digits }}" autocomplete="new-password" required>
+            <button class="button" type="submit">Save PIN</button>
+          </form>
+        </details>
+        {# DATA-012: only an admin fixes a church. Points already earned stay. #}
+        <details class="session-edit">
+          <summary class="button button-secondary">Change church</summary>
+          <form class="form" method="post" action="/admin/players/{{ picked.public_id | urlencode }}/church">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label for="church_id">Church</label>
+            <span class="select">
+            <select id="church_id" name="church_id" required>
+              {% for church in churches %}
+                <option value="{{ church.id }}" {% if church.id == picked.church_id %}selected{% endif %}>{{ church.name }}</option>
+              {% endfor %}
+            </select>
+            </span>
+            <button class="button" type="submit">Save church</button>
+          </form>
+        </details>
+      </div>
+      <a class="button button-secondary" href="/admin/players">Find another</a>
+    {% elif error_code %}
+      <a class="button button-secondary" href="/admin/players">Find another</a>
+    {% else %}
+      {# API-007: a plain form that works without JavaScript. HTMX updates the list while typing (API-002). #}
+      <form class="form" method="get" action="/admin/players" hx-get="/admin/players" hx-trigger="input changed delay:300ms from:#q" hx-target="#results" hx-select="#results" hx-swap="outerHTML">
+        <label for="q">Name</label>
+        <div class="search-row">
+          <input id="q" name="q" value="{{ q }}" maxlength="{{ query_max }}" autocomplete="off" autocapitalize="words" spellcheck="false" required>
+          <button class="icon-button search-button" type="submit" aria-label="Search"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg></button>
+        </div>
+      </form>
+
+      <div id="results">
+        {% if results %}
+          <nav aria-label="Players found">
+            <ul class="row-list">
+              {% for found in results %}
+                <li><a href="/admin/players?player={{ found.public_id | urlencode }}">{{ found.first_name }} {{ found.last_name }} · {{ found.church }}</a></li>
+              {% endfor %}
+            </ul>
+          </nav>
+          {% if more %}<p class="hint">Type more of the name to see everyone.</p>{% endif %}
+        {% elif q %}
+          <p class="hint">No players found.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}
