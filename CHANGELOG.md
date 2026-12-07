@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Next ready piece, due 2026-12-11. Unlocks `admin.award-revoke`.
 - Rule IDs: GAME-110, SAFE-004, SAFE-028, SAFE-023, SAFE-044, DEC-004, ARCH-050, DATA-012, ENG-101.
 - Status: Started
-- PR: draft
+- PR: #107
 
 ## 2026-11-21 · feat/admin-setup · Claude Opus 5.5 / @OwenTjandra
 

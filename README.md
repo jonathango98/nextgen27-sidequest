@@ -61,7 +61,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
-| `admin.players` Admins look up a player, reset a locked PIN, and fix their church | `feat/admin-players` | draft | 2026-12-07 | Claude Opus 5.5 / @jonathango98 |
+| `admin.players` Admins look up a player, reset a locked PIN, and fix their church | `feat/admin-players` | #107 | 2026-12-07 | Claude Opus 5.5 / @jonathango98 |
 
 ### Planned
 
