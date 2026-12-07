@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-07 · feat/admin-players · Claude Opus 5.5 / @jonathango98
+
+- What: Claims `admin.players` from the feature tree: admins search for a player, see their account details, reset a locked PIN after a badge check, and fix their church, with an audit row for each change.
+- Why: Next ready piece, due 2026-12-11. Unlocks `admin.award-revoke`.
+- Rule IDs: GAME-110, SAFE-004, SAFE-028, SAFE-023, SAFE-044, DEC-004, ARCH-050, DATA-012, ENG-101.
+- Status: Started
+- PR: draft
+
 ## 2026-11-21 · feat/admin-setup · Claude Opus 5.5 / @OwenTjandra
 
 - What: Builds `admin.setup`. New `/admin/staff` page: an admin adds an usher or admin account with a password, and switches an account off or back on. A switched-off account is logged out on its next page and can't log in. An admin can't switch off their own account. New `/admin/churches` page: an admin adds a church, fixes its name (look-alike names refused, the id stays so players and points stay), or hides it from the sign-up list. Migration 0013 adds `church.is_hidden`. Sign-up leaves hidden churches out and refuses them on the server. The log in list keeps a hidden church that has players, so they can still log in. Both pages have a tile on the admin console, are admin only, and write an audit row with IDs only for every change. No screen accounts: the main screen uses a link key (ARCH-037). Passwords only need to be non-empty, since no rule sets a minimum. `foundation/05-data-model.md` 1.11.0 lists the new field (protected, needs Jonathan's approval, ENG-080, ENG-087). Preview seed: N/A, previews already have Test Admin, Test Usher, and Example Churches A to C, so the hand test uses Example Church D. Checked at 360px in Chromium and WebKit.
