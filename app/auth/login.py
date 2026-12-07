@@ -41,6 +41,11 @@ def _locked() -> LoginError:
     )
 
 
+def unlock_after(auth: dict) -> str:
+    """SAFE-022: the SQLite time modifier for the wait. A lock set before now plus this has ended."""
+    return f"-{int(auth['auto_unlock_minutes'])} minutes"
+
+
 @cache
 def _dummy_hash() -> str:
     return pins.hash_pin("0")
@@ -67,7 +72,14 @@ def log_in(conn: sqlite3.Connection, form: dict[str, str], auth: dict) -> str:
         pins.verify_pin(pin, _dummy_hash())
         raise _no_match(auth)
     if row["locked_at"] is not None:
-        raise _locked()
+        # SAFE-022: a lock ends on its own after the wait, and the tries start again from 0.
+        ended = conn.execute(
+            "UPDATE player SET locked_at = NULL, failed_pin_attempts = 0"
+            " WHERE id = ? AND locked_at <= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)",
+            (row["id"], unlock_after(auth)),
+        ).rowcount
+        if not ended:
+            raise _locked()
 
     # SAFE-022: take one try before checking the PIN, in one statement. Guesses sent all at once
     # then still get at most pin_max_attempts checks.

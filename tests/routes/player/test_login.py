@@ -150,6 +150,37 @@ def test_safe_022_locks_after_max_wrong_tries(
     assert _player(db_path)["locked_at"] is not None
 
 
+def _lock_minutes_ago(db_path, cfg_auth, minutes):
+    conn = connect(db_path)
+    conn.execute(
+        "UPDATE player SET failed_pin_attempts = ?,"
+        " locked_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)",
+        (cfg_auth["pin_max_attempts"], f"-{minutes} minutes"),
+    )
+    conn.close()
+
+
+def test_safe_022_lock_ends_on_its_own_after_the_wait(
+    client, church_ids, fake_pin, wrong_pin, cfg_auth, db_path
+):
+    _lock_minutes_ago(db_path, cfg_auth, cfg_auth["auto_unlock_minutes"] + 1)
+    # The tries start again from 0, so one wrong PIN does not lock it again.
+    assert _login(client, church_ids, wrong_pin, htmx=True).status_code == 400
+    assert _player(db_path)["locked_at"] is None
+    assert _player(db_path)["failed_pin_attempts"] == 1
+    assert _login(client, church_ids, fake_pin, htmx=True).status_code == 204
+
+
+def test_safe_022_lock_holds_until_the_wait_is_over(
+    client, church_ids, fake_pin, cfg_auth, db_path
+):
+    _lock_minutes_ago(db_path, cfg_auth, cfg_auth["auto_unlock_minutes"] - 1)
+    response = _login(client, church_ids, fake_pin, htmx=True)
+    assert response.status_code == 403
+    assert _error_code(response) == "PIN_LOCKED"
+    assert _player(db_path)["locked_at"] is not None
+
+
 def test_safe_022_correct_pin_resets_the_count(
     client, church_ids, wrong_pin, fake_pin, cfg_auth, db_path
 ):
