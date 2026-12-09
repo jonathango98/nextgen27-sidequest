@@ -92,6 +92,22 @@ def filled(conn):
         "INSERT INTO takeaway (player_id, session_id, text) VALUES (?, ?, ?)",
         (players[0], session, FAKE_TAKEAWAY),
     )
+    usher = conn.execute(
+        "INSERT INTO staff_account (username, password_hash, role)"
+        " VALUES ('test-usher', 'not-a-real-hash', 'usher')"
+    ).lastrowid
+    booth = conn.execute(
+        "INSERT INTO booth (name) VALUES ('Example Booth A')"
+    ).lastrowid
+    conn.execute(
+        "INSERT INTO booth_visit (player_id, booth_id, recorded_by) VALUES (?, ?, ?)",
+        (players[0], booth, usher),
+    )
+    conn.execute(
+        "INSERT INTO hidden_item (item_number, claimed_by, claimed_at, recorded_by)"
+        " VALUES (1, ?, '2027-03-06T12:00:00Z', ?)",
+        (players[0], usher),
+    )
     record(
         conn,
         actor_type="admin",
@@ -163,6 +179,8 @@ def test_safe_014_cleanup_deletes_player_data_on_the_date(filled, cfg):
         "icebreaker_answer": 1,
         "church_met": 1,
         "connection": 1,
+        "booth_visit": 1,
+        "hidden_item": 1,
         "point_ledger": 1,
         "takeaway": 1,
         "check_in": 1,
@@ -176,9 +194,12 @@ def test_safe_014_cleanup_deletes_player_data_on_the_date(filled, cfg):
         "point_ledger",
         "takeaway",
         "check_in",
+        "booth_visit",
+        "hidden_item",
     ):
         assert _count(filled, table) == 0
     assert _count(filled, "church") == 2  # kept: not personal data
+    assert _count(filled, "booth") == 1  # kept: booth names, not personal data
     assert _count(filled, "session") == 1  # kept: program titles, not personal data
 
 
