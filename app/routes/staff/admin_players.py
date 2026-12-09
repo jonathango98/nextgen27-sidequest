@@ -1,7 +1,7 @@
-"""Admin player page: find a player, reset a locked PIN, fix their church.
+"""Admin player page: find a player, reset a locked PIN, fix their church, change points.
 
-GET /admin/players, POST /admin/players/{id}/reset-pin and /admin/players/{id}/church only
-(API-001). GAME-110, SAFE-004, SAFE-023, SAFE-044, DATA-012, ARCH-050.
+GET /admin/players, POST /admin/players/{id}/reset-pin, /church, /award, /revoke and /undo only
+(API-001). GAME-110, GAME-111, SAFE-004, SAFE-023, SAFE-044, DATA-012, ARCH-050, DEC-085.
 """
 
 import sqlite3
@@ -16,11 +16,18 @@ from app.auth.staff import CurrentStaff, require_role
 from app.db import get_db
 from app.forms import read_form
 from app.rendering import templates
-from app.services import admin_players, players
+from app.routes.staff.audit import _when
+from app.services import admin_players, players, points
 from app.services.admin_players import PlayerFixError
 
 PAGE = "/admin/players"
-DONE = {"pin": "New PIN saved.", "church": "Church changed."}
+DONE = {
+    "pin": "New PIN saved.",
+    "church": "Church changed.",
+    "award": "Points added.",
+    "revoke": "Points removed.",
+    "undo": "Entry undone.",
+}
 # These pages show full names, so a shared phone's browser must not keep a copy.
 NO_STORE = {"Cache-Control": "no-store"}
 
@@ -53,9 +60,16 @@ def _page(
         if context["picked"] is None:
             error = PlayerFixError(*admin_players.NOT_FOUND)
         else:
+            timezone = request.app.state.config["game"]["timezone"]
             context |= {
                 "churches": signup.churches(conn),
                 "pin_digits": auth["pin_digits"],
+                "amount_digits": admin_players.AMOUNT_MAX_DIGITS,
+                "note_max": points.NOTE_MAX_CHARS,
+                "history": [
+                    (entry, _when(entry.created_at, timezone))
+                    for entry in admin_players.history(conn, context["picked"].id)
+                ],
             }
     elif query:
         context["results"], context["more"] = admin_players.search(conn, query)
@@ -112,3 +126,30 @@ def change_church(request: Request, staff: Admin, conn: Db, form: Form, public_i
     except PlayerFixError as error:
         return _page(request, conn, player=public_id, error=error)
     return _done(public_id, "church")
+
+
+@router.post(f"{PAGE}/{{public_id}}/award", dependencies=[Depends(csrf.require_csrf)])
+def award_points(request: Request, staff: Admin, conn: Db, form: Form, public_id: str):
+    return _change_points(request, conn, form, public_id, 1, staff.id)
+
+
+@router.post(f"{PAGE}/{{public_id}}/revoke", dependencies=[Depends(csrf.require_csrf)])
+def revoke_points(request: Request, staff: Admin, conn: Db, form: Form, public_id: str):
+    return _change_points(request, conn, form, public_id, -1, staff.id)
+
+
+def _change_points(request, conn, form, public_id, sign, admin_id) -> Response:
+    try:
+        admin_players.change_points(conn, public_id, form, sign, admin_id)
+    except PlayerFixError as error:
+        return _page(request, conn, player=public_id, error=error)
+    return _done(public_id, "award" if sign > 0 else "revoke")
+
+
+@router.post(f"{PAGE}/{{public_id}}/undo", dependencies=[Depends(csrf.require_csrf)])
+def undo_entry(request: Request, staff: Admin, conn: Db, form: Form, public_id: str):
+    try:
+        admin_players.undo_entry(conn, public_id, form, staff.id)
+    except PlayerFixError as error:
+        return _page(request, conn, player=public_id, error=error)
+    return _done(public_id, "undo")

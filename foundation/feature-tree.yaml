@@ -2,8 +2,8 @@
 #
 # Status: Active
 # Owner: Jonathan (@jonathango98)
-# Version: 2.5.0
-# Last updated: 2026-11-19
+# Version: 2.6.0
+# Last updated: 2026-12-08
 # Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 #
 # How to read this file (rules in 16-feature-tree.md, ENG-105 to ENG-112)
@@ -666,19 +666,20 @@ pieces:
     learn: how an admin search page works with HTMX and writes an audit row for each fix
   - id: admin.award-revoke
     feature: admin
-    what: An admin can add or take away points by hand, and must always write a reason. This also covers entries from the paper backup.
+    what: An admin can add or take away points by hand, and must always write a reason. This also covers entries from the paper backup. An admin can also undo one entry in a player's points history.
     try_it:
       - Log in as Test Admin, find Test Player 1, and award points with a reason, then revoke some with a reason.
       - The score on the player's phone should change each time.
       - Try leaving the reason empty, which should be refused, and try taking away more than the player has, which should also be refused.
       - Do this while the game is paused and it should still work.
+      - In Test Player 1's History, press Undo on the award with no reason. The score should go back and the entry should say Undone. Undo it again and it should be refused.
     needs: [admin.players, points.ledger]
     open: []
     area: admin-screens
     size: M
     level: hard
     safety_review: true
-    rules: [GAME-103, GAME-111, GAME-114, ARCH-081]
+    rules: [GAME-103, GAME-111, GAME-114, ARCH-081, DEC-085]
     learn: how the one points service handles admin awards too
   - id: admin.setup
     feature: admin

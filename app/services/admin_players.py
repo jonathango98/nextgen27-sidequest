@@ -14,6 +14,10 @@ from app.services import audit, players, points
 NOT_FOUND = (404, "NOT_FOUND", "We couldn't find that player. Please search again.")
 BAD_CHURCH = (400, "BAD_INPUT", "Please pick a church from the list.")
 NAME_TAKEN = (400, "BAD_INPUT", "A player with this name is already at that church.")
+BAD_AMOUNT = (400, "BAD_INPUT", "Type a whole number of points.")
+BAD_ENTRY = (400, "BAD_INPUT", "We couldn't find that entry.")
+# Not a game number: a typo can't grow past what the database holds (no cap, Jonathan 1a).
+AMOUNT_MAX_DIGITS = 6
 
 # SAFE-004: admins see the full last name. The under-18 answer and the PIN hash are never read.
 _SELECT = (
@@ -28,6 +32,16 @@ class PlayerFixError(Exception):
         self.status = status
         self.code = code
         self.message = message
+
+
+@dataclass(frozen=True)
+class PointEntry:
+    id: int
+    amount: int
+    reason: str
+    note: str | None
+    created_at: str
+    undone: bool
 
 
 @dataclass(frozen=True)
@@ -142,3 +156,82 @@ def change_church(
         raise
     conn.execute("COMMIT")
     return True
+
+
+def _player_id(conn: sqlite3.Connection, public_id: str) -> int:
+    row = conn.execute(
+        "SELECT id FROM player WHERE public_id = ?", (public_id,)
+    ).fetchone()
+    if row is None:
+        raise PlayerFixError(*NOT_FOUND)
+    return row["id"]
+
+
+def history(conn: sqlite3.Connection, player_id: int) -> list[PointEntry]:
+    """Every points entry of this player, newest first, so an admin can undo one (DEC-085)."""
+    rows = conn.execute(
+        "SELECT l.id, l.amount, l.reason_code, l.note, l.created_at,"
+        " EXISTS (SELECT 1 FROM point_ledger u WHERE u.source_type = 'point_ledger'"
+        " AND u.source_id = l.id) AS undone"
+        " FROM point_ledger l WHERE l.player_id = ? ORDER BY l.id DESC",
+        (player_id,),
+    ).fetchall()
+    return [
+        PointEntry(
+            id=r["id"],
+            amount=r["amount"],
+            reason=r["reason_code"].replace("_", " "),
+            note=r["note"],
+            created_at=r["created_at"],
+            undone=bool(r["undone"]),
+        )
+        for r in rows
+    ]
+
+
+def change_points(
+    conn: sqlite3.Connection,
+    public_id: str,
+    form: dict[str, str],
+    sign: int,
+    admin_id: int,
+) -> None:
+    """GAME-111: award (sign 1) or revoke (sign -1) by hand, with a reason."""
+    amount = form.get("amount", "").strip()
+    if not (
+        amount.isascii()
+        and amount.isdigit()
+        and len(amount) <= AMOUNT_MAX_DIGITS
+        and int(amount) > 0
+    ):
+        raise PlayerFixError(*BAD_AMOUNT)
+    try:
+        points.manual(
+            conn,
+            player_id=_player_id(conn, public_id),
+            amount=sign * int(amount),
+            note=form.get("note", ""),
+            admin_id=admin_id,
+        )
+    except points.ManualRefused as error:
+        raise PlayerFixError(400, "BAD_INPUT", error.message) from None
+
+
+def undo_entry(
+    conn: sqlite3.Connection, public_id: str, form: dict[str, str], admin_id: int
+) -> None:
+    """DEC-085: undo one points entry of this player. The reason is optional (GAME-111)."""
+    entry = form.get("entry", "")
+    # 18 digits always fits in SQLite's integer, so a huge typed-in id can't crash it.
+    if not (entry.isascii() and entry.isdigit() and len(entry) <= 18):
+        raise PlayerFixError(*BAD_ENTRY)
+    try:
+        points.undo(
+            conn,
+            player_id=_player_id(conn, public_id),
+            ledger_id=int(entry),
+            note=form.get("note", ""),
+            admin_id=admin_id,
+        )
+    except points.ManualRefused as error:
+        raise PlayerFixError(400, "BAD_INPUT", error.message) from None

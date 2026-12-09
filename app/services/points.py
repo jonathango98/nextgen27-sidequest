@@ -122,6 +122,46 @@ class ManualRefused(ValueError):
 NOTE_MAX_CHARS = 200
 
 
+def _clean_note(note: str) -> str:
+    note = note.strip()
+    if len(note) > NOTE_MAX_CHARS:
+        raise ManualRefused(f"Keep the reason to {NOTE_MAX_CHARS} characters or fewer.")
+    return note
+
+
+def _save_manual(
+    conn, player_id, amount, reason_code, note, admin_id, undoes=None
+) -> int:
+    # Read the score inside the write lock, so two revokes can't both pass the check.
+    have = score(conn, player_id)
+    if have + amount < 0:
+        raise ManualRefused(f"They only have {have} points.")
+    ledger_id = conn.execute(
+        "INSERT INTO point_ledger"
+        " (player_id, amount, reason_code, source_type, source_id, note, created_by)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            player_id,
+            amount,
+            reason_code,
+            "point_ledger" if undoes else None,
+            undoes,
+            note,
+            admin_id,
+        ),
+    ).lastrowid
+    audit.record(
+        conn,
+        actor_type="admin",
+        actor_id=admin_id,
+        action=reason_code,
+        target_type="point_ledger",
+        target_id=ledger_id,
+        reason=note,
+    )
+    return ledger_id
+
+
 def manual(
     conn: sqlite3.Connection, *, player_id: int, amount: int, note: str, admin_id: int
 ) -> int:
@@ -132,33 +172,47 @@ def manual(
     """
     if amount == 0:
         raise ValueError("A manual change is never zero (GAME-004)")
-    note = note.strip()
+    note = _clean_note(note)
     if not note:
         raise ManualRefused("Please write a reason.")
-    if len(note) > NOTE_MAX_CHARS:
-        raise ManualRefused(f"Keep the reason to {NOTE_MAX_CHARS} characters or fewer.")
     reason_code = "manual_award" if amount > 0 else "manual_revoke"
+    return _in_transaction(
+        conn,
+        lambda: _save_manual(conn, player_id, amount, reason_code, note, admin_id),
+    )
+
+
+def undo(
+    conn: sqlite3.Connection,
+    *,
+    player_id: int,
+    ledger_id: int,
+    note: str,
+    admin_id: int,
+) -> int:
+    """An admin undoes one points entry of this player (DEC-085).
+
+    Adds the opposite row and never deletes one (DATA-030), so each entry is undone once.
+    The reason is optional: left blank, it says which entry was undone (GAME-111).
+    Works in every game state (GAME-103) and never takes the score below 0 (GAME-114).
+    """
+    note = _clean_note(note) or f"Undo of entry {ledger_id}"
 
     def write():
-        # Read the score inside the write lock, so two revokes can't both pass the check.
-        have = score(conn, player_id)
-        if have + amount < 0:
-            raise ManualRefused(f"They only have {have} points.")
-        ledger_id = conn.execute(
-            "INSERT INTO point_ledger (player_id, amount, reason_code, note, created_by)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (player_id, amount, reason_code, note, admin_id),
-        ).lastrowid
-        audit.record(
-            conn,
-            actor_type="admin",
-            actor_id=admin_id,
-            action=reason_code,
-            target_type="point_ledger",
-            target_id=ledger_id,
-            reason=note,
+        row = conn.execute(
+            "SELECT amount FROM point_ledger WHERE id = ? AND player_id = ?",
+            (ledger_id, player_id),
+        ).fetchone()
+        if row is None:
+            raise ManualRefused("We couldn't find that entry.")
+        if conn.execute(
+            "SELECT 1 FROM point_ledger WHERE source_type = 'point_ledger' AND source_id = ?",
+            (ledger_id,),
+        ).fetchone():
+            raise ManualRefused("That entry was already undone.")
+        return _save_manual(
+            conn, player_id, -row["amount"], "manual_undo", note, admin_id, ledger_id
         )
-        return ledger_id
 
     return _in_transaction(conn, write)
 

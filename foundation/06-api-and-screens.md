@@ -2,8 +2,8 @@
 
 - Status: PROPOSED (developers confirm at kickoff)
 - Owner: Jonathan (@jonathango98)
-- Version: 1.14.0
-- Last updated: 2026-11-21
+- Version: 1.15.0
+- Last updated: 2026-12-08
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -77,6 +77,7 @@ This file lists every route, how HTMX is used, the error codes, and every screen
 | GET | `/admin/players` | Find players, see scores | |
 | POST | `/admin/players/{id}/award` | Manual award with a reason | GAME-111 |
 | POST | `/admin/players/{id}/revoke` | Manual revocation with a reason | GAME-111, GAME-114 |
+| POST | `/admin/players/{id}/undo` | Undo one points entry of this player, reason optional | DEC-085, GAME-111, GAME-114 |
 | POST | `/admin/players/{id}/reset-pin` | Unlock and reset a PIN | SAFE-023 |
 | POST | `/admin/players/{id}/church` | Fix a player's church | DATA-012 |
 | POST | `/admin/players/{id}/booth-answers` | Fix a booth answer, from that question's list | GAME-046, ARCH-050 |

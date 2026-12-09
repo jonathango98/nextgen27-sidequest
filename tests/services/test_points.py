@@ -14,6 +14,7 @@ from app.services.points import (
     award_join,
     manual,
     score,
+    undo,
 )
 
 FAKE_PIN_HASH = "not-a-real-hash"  # fake data (ENG-047)
@@ -346,3 +347,105 @@ def test_game_103_manual_change_works_while_paused_or_off(conn, player, admin, s
     _manual(conn, player, admin, AMOUNT)
     _manual(conn, player, admin, -AMOUNT)
     assert _count(conn, "point_ledger") == 2
+
+
+def _undo(conn, player, admin, ledger_id, note=""):
+    return undo(conn, player_id=player, ledger_id=ledger_id, note=note, admin_id=admin)
+
+
+def test_dec_085_undo_adds_the_opposite_row(conn, player, admin):
+    earned = _give(conn, player)
+    undo_id = _undo(conn, player, admin, earned, note=" scanned by mistake ")
+    row = conn.execute("SELECT * FROM point_ledger WHERE id = ?", (undo_id,)).fetchone()
+    assert (
+        row["amount"],
+        row["reason_code"],
+        row["source_type"],
+        row["source_id"],
+    ) == (
+        -AMOUNT,
+        "manual_undo",
+        "point_ledger",
+        earned,
+    )
+    assert (row["note"], row["created_by"]) == ("scanned by mistake", admin)
+    assert score(conn, player) == 0
+    assert _count(conn, "point_ledger") == 2  # nothing deleted (DATA-030)
+    entry = conn.execute("SELECT * FROM audit_log ORDER BY id DESC").fetchone()
+    assert (
+        entry["actor_type"],
+        entry["action"],
+        entry["target_id"],
+        entry["reason"],
+    ) == (
+        "admin",
+        "manual_undo",
+        undo_id,
+        "scanned by mistake",
+    )
+    assert not conn.in_transaction
+
+
+def test_game_111_undo_reason_is_optional(conn, player, admin):
+    earned = _give(conn, player)
+    undo_id = _undo(conn, player, admin, earned, note="  ")
+    note = conn.execute(
+        "SELECT note FROM point_ledger WHERE id = ?", (undo_id,)
+    ).fetchone()[0]
+    assert note == f"Undo of entry {earned}"
+
+
+def test_game_111_undo_reason_has_the_same_limit(conn, player, admin):
+    earned = _give(conn, player)
+    with pytest.raises(ManualRefused):
+        _undo(conn, player, admin, earned, note="x" * (NOTE_MAX_CHARS + 1))
+    assert score(conn, player) == AMOUNT
+
+
+def test_dec_085_undo_a_revoke_gives_points_back(conn, player, admin):
+    _give(conn, player)
+    revoked = _manual(conn, player, admin, -AMOUNT)
+    _undo(conn, player, admin, revoked)
+    assert score(conn, player) == AMOUNT
+
+
+def test_dec_085_each_entry_is_undone_once(conn, player, admin):
+    earned = _give(conn, player)
+    _manual(conn, player, admin, AMOUNT)
+    _undo(conn, player, admin, earned)
+    with pytest.raises(ManualRefused):
+        _undo(conn, player, admin, earned)
+    assert score(conn, player) == AMOUNT
+
+
+def test_dec_085_undo_only_this_players_entry(conn, player, admin):
+    church = conn.execute(
+        "SELECT church_id FROM player WHERE id = ?", (player,)
+    ).fetchone()[0]
+    other = conn.execute(
+        "INSERT INTO player (public_id, first_name, last_name, church_id, is_under_18, pin_hash)"
+        " VALUES ('pub-2', 'Test', 'Player 2', ?, 0, ?)",
+        (church, FAKE_PIN_HASH),
+    ).lastrowid
+    earned = _give(conn, other)
+    with pytest.raises(ManualRefused):
+        _undo(conn, player, admin, earned)
+    with pytest.raises(ManualRefused):
+        _undo(conn, player, admin, 999)
+    assert score(conn, other) == AMOUNT
+
+
+def test_game_114_undo_never_below_zero(conn, player, admin):
+    first = _manual(conn, player, admin, AMOUNT)
+    _manual(conn, player, admin, -AMOUNT)
+    with pytest.raises(ManualRefused):
+        _undo(conn, player, admin, first)
+    assert score(conn, player) == 0
+
+
+@pytest.mark.parametrize("state", ["paused", "off"])
+def test_game_103_undo_works_while_paused_or_off(conn, player, admin, state):
+    earned = _give(conn, player)
+    set_state(conn, state)
+    _undo(conn, player, admin, earned)
+    assert score(conn, player) == 0
