@@ -99,9 +99,14 @@ def filled(conn):
     booth = conn.execute(
         "INSERT INTO booth (name) VALUES ('Example Booth A')"
     ).lastrowid
-    conn.execute(
+    visit = conn.execute(
         "INSERT INTO booth_visit (player_id, booth_id, recorded_by) VALUES (?, ?, ?)",
         (players[0], booth, usher),
+    ).lastrowid
+    conn.execute(
+        "INSERT INTO booth_answer (booth_visit_id, question_id, answer, updated_by)"
+        " VALUES (?, 'example_q1', 'Example answer A', ?)",
+        (visit, usher),
     )
     conn.execute(
         "INSERT INTO hidden_item (item_number, claimed_by, claimed_at, recorded_by)"
@@ -183,6 +188,7 @@ def test_safe_014_cleanup_deletes_player_data_on_the_date(filled, cfg):
         "icebreaker_answer": 1,
         "church_met": 1,
         "connection": 1,
+        "booth_answer": 1,
         "booth_visit": 1,
         "hidden_item": 1,
         "box_claim": 1,
@@ -199,6 +205,7 @@ def test_safe_014_cleanup_deletes_player_data_on_the_date(filled, cfg):
         "point_ledger",
         "takeaway",
         "check_in",
+        "booth_answer",
         "booth_visit",
         "hidden_item",
         "box_claim",

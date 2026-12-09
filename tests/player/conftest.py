@@ -17,7 +17,7 @@ from app.config import load_config
 from app.db import connect
 from app.main import create_app, templates
 from app.routes.player import code
-from app.services import qr
+from app.services import booths, qr
 from tests.conftest import seed_fake_players
 
 FAKE_SCORE = 120  # fake data (ENG-047), not a game number
@@ -35,6 +35,8 @@ COMPONENTS = Path(__file__).with_name("components.html")
 
 def _frame_app():
     app = create_app()
+    # GAME-046: like a PR preview, the test server offers the fake question set (ENG-047).
+    booths.use_example_sets(app.state.config)
     rotation = app.state.config["qr"]["rotation_seconds"]
     windows = itertools.count(FAKE_START // rotation + 1)
     # Each request lands 1 second before the end of the next window, so every

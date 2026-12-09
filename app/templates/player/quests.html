@@ -19,4 +19,15 @@
       </li>
     {% endfor %}
   </ul>
+  {# GAME-046: your own answers from booths that ask questions. Only you and admins see them. #}
+  {% if booth_answers %}
+  <section class="card stack booth-answers" aria-labelledby="booth-answers-title">
+    <h2 id="booth-answers-title">Your booth answers</h2>
+    <ul class="row-list">
+      {% for a in booth_answers %}
+        <li><span class="hint">{{ a.booth_name }} · {{ a.question }}</span><br><strong>{{ a.answer }}</strong></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 {% endblock %}

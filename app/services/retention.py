@@ -26,6 +26,7 @@ DELETE_TABLES = (
     "icebreaker_answer",
     "church_met",
     "connection",
+    "booth_answer",
     "booth_visit",
     "hidden_item",
     "box_claim",

@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-09 · feat/explore-booth-answers · Claude Opus 5.5 / @OwenTjandra
 
-- What: Claims `explore.booth-answers`: some booths ask about the player, like their personality type from a test at the booth. When the usher records the visit, they pick each answer from a list, and the points and answers save together. The player sees their own answers, and an admin can fix a wrong one.
+- What: Builds `explore.booth-answers`, the last Explore piece. Migration 0017 adds `booth.question_set` and `booth_answer` with `UNIQUE (booth_visit_id, question_id)` (DATA-033). Question sets come from `booth_questions` in the config, checked for shape at startup (fixed lists of at least 2 answers, unique ids, SAFE-045). The config stays empty for Jonathan's real sets (DEC-082): tests and PR previews use a fake `example_set` from the code, so no protected file changes. `/admin/booths` gets a question set picker per booth, audited, locked once the booth has visits so saved answers keep their questions. At a booth with a set, `POST /usher/booth` answers a scan with one required dropdown per question after checking the code, game state, and repeat visit, and Save comes back to the same route with a signed 10-minute ticket in place of the scan (My Code changes every 30 seconds, ARCH-026). Save records the visit, its points, and every answer in one transaction, accepting only answers from each list (GAME-046). Save looks off until every answer is picked, with CSS only. The saved message doesn't repeat the answers (03 who-sees-what). Quests shows the player's own answers, and `POST /admin/players/{id}/booth-answers` lets an admin fix one from its list with an audit row (ARCH-050). `booth_answer` joins the retention cleanup. The browser test server loads the fake set like a preview, and the #109 booths browser test now matches the Save button exactly. Removes the Explore Planned row (ENG-108). Preview seed: N/A, the fake set loads on previews and the hand test picks it. Checked at 360px in Chromium and WebKit.
 - Why: Picked through `/pick-task`. Due 2026-12-18 (PRD-054). Finishes the Explore feature.
-- Rule IDs: GAME-046, GAME-041, SAFE-045, DATA-033, GAME-110, GAME-112, ARCH-050
-- Status: Started
+- Rule IDs: GAME-046, GAME-041, GAME-110, GAME-112, SAFE-045, SAFE-014, DATA-033, ARCH-026, ARCH-050, DEC-082, AI-013, AI-042, AI-044, ENG-108, ENG-113
+- Status: Done
 - PR: #114
 
 ## 2026-12-09 · feat/blind-box-close-redemption · Claude Opus 5.5 / @OwenTjandra

@@ -131,6 +131,10 @@ def create_app() -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.config = load_config()
     leaderboards.check_config(app.state.config["leaderboard"])
+    # GAME-046, SAFE-045: refuse to start with a badly shaped question set.
+    booths.check_question_sets(booths.question_sets(app.state.config))
+    if churches.is_preview(os.environ.get("RAILWAY_ENVIRONMENT_NAME")):
+        booths.use_example_sets(app.state.config)  # ENG-113: previews only
     app.state.rate_limiter = RateLimiter()  # ARCH-031
     # ARCH-010: the app serves its own static files.
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")

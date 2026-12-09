@@ -291,6 +291,13 @@ h2 {
   cursor: not-allowed;
 }
 
+/* GAME-046: booth answers. Save looks off until every question has an answer, with no
+   JavaScript: each select is required, so the form is :invalid until then. */
+.booth-questions:invalid button[type="submit"] {
+  opacity: var(--disabled-opacity);
+  pointer-events: none;
+}
+
 /* An Edit button that opens its form in place, with no JavaScript (admin sessions page) */
 .session-edit > summary {
   list-style: none;

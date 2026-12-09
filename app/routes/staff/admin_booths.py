@@ -60,7 +60,17 @@ def _id(text: str, not_found: tuple[int, str, str]) -> int:
 
 
 def _booths_page(request: Request, conn: sqlite3.Connection, **kwargs) -> Response:
-    context = {"booths": booths.list_booths(conn), "name_max": booths.NAME_MAX_CHARS}
+    config = request.app.state.config
+    context = {
+        "booths": booths.list_booths(conn),
+        "name_max": booths.NAME_MAX_CHARS,
+        # GAME-046: the sets an admin can pick, and the booths whose set is locked by visits.
+        "question_sets": {
+            key: len(questions)
+            for key, questions in booths.question_sets(config).items()
+        },
+        "locked": booths.booths_with_visits(conn),
+    }
     return _page(request, "staff/admin_booths.html", context, **kwargs)
 
 
@@ -71,11 +81,19 @@ def list_booths(request: Request, staff: Admin, conn: Db):
 
 @router.post("/admin/booths", dependencies=[Depends(csrf.require_csrf)])
 def change_booth(request: Request, staff: Admin, conn: Db, form: Form):
-    # One route adds and renames (API-001). A rename form names its booth.
+    # One route adds, renames, and picks a question set (API-001). A rename form names its booth.
     booth = form.get("booth", "")
     name = form.get("name", "")
     try:
-        if booth:
+        if form.get("action") == "questions":
+            booths.set_question_set(
+                conn,
+                _id(booth, booths.BOOTH_NOT_FOUND),
+                form.get("question_set", ""),
+                staff.id,
+                request.app.state.config,
+            )
+        elif booth:
             booths.rename_booth(
                 conn, _id(booth, booths.BOOTH_NOT_FOUND), name, staff.id
             )
