@@ -8,6 +8,7 @@ from app.config import load_config
 from app.db import connect
 from app.main import create_app
 from app.services import admin_players, qr
+from app.services.game_state import set_state
 from app.services.staff import create_account
 from tests.conftest import make_fake_pin
 
@@ -366,3 +367,174 @@ def test_arch_038_player_fixes_need_csrf(client, db_path, new_pin):
     )
     assert response.status_code == 400
     assert _player(db_path)["pin_hash"] == player["pin_hash"]
+
+
+# An amount an admin might type, from config so no game number is hardcoded (AI-013).
+AMOUNT = load_config()["points"]["connect_other_church"]
+
+
+def _score(db_path, player_id):
+    return _db(
+        db_path,
+        "SELECT coalesce(sum(amount), 0) FROM point_ledger WHERE player_id = ?",
+        (player_id,),
+    )[0][0]
+
+
+def _points(client, public_id, path, amount, note="Test reason"):
+    return _post(
+        client, f"{PAGE}/{public_id}/{path}", {"amount": str(amount), "note": note}
+    )
+
+
+def _undo(client, public_id, entry, note=""):
+    return _post(
+        client, f"{PAGE}/{public_id}/undo", {"entry": str(entry), "note": note}
+    )
+
+
+def _last_entry(db_path, player_id):
+    return _db(
+        db_path,
+        "SELECT * FROM point_ledger WHERE player_id = ? ORDER BY id DESC LIMIT 1",
+        (player_id,),
+    )[0]
+
+
+def test_game_111_admin_awards_then_revokes_with_a_reason(client, db_path):
+    _log_in(client)
+    player = _player(db_path)
+    before = _score(db_path, player["id"])
+    response = _points(client, player["public_id"], "award", AMOUNT, "paper fallback")
+    assert response.status_code == 303
+    assert "done=award" in response.headers["location"]
+    assert _score(db_path, player["id"]) == before + AMOUNT
+    page = client.get(response.headers["location"])
+    assert "Points added." in page.text
+    assert "paper fallback" in page.text
+    response = _points(client, player["public_id"], "revoke", AMOUNT)
+    assert "done=revoke" in response.headers["location"]
+    assert _score(db_path, player["id"]) == before
+    actions = _db(
+        db_path,
+        "SELECT actor_type, action, reason FROM audit_log"
+        " WHERE action LIKE 'manual_%' ORDER BY id",
+    )
+    assert [tuple(a) for a in actions] == [
+        ("admin", "manual_award", "paper fallback"),
+        ("admin", "manual_revoke", "Test reason"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("amount", "note"),
+    [
+        (AMOUNT, ""),
+        (AMOUNT, "   "),
+        (0, "x"),
+        (-AMOUNT, "x"),
+        ("ten", "x"),
+        ("1234567", "x"),
+    ],
+)
+def test_game_111_award_refuses_no_reason_or_a_bad_amount(
+    client, db_path, amount, note
+):
+    _log_in(client)
+    player = _player(db_path)
+    before = _score(db_path, player["id"])
+    response = _points(client, player["public_id"], "award", amount, note)
+    assert response.status_code == 400
+    assert 'data-error-code="BAD_INPUT"' in response.text
+    assert _score(db_path, player["id"]) == before
+
+
+def test_game_114_revoke_refuses_more_than_the_player_has(client, db_path):
+    _log_in(client)
+    player = _player(db_path)
+    before = _score(db_path, player["id"])
+    response = _points(client, player["public_id"], "revoke", before + 1)
+    assert response.status_code == 400
+    assert f"They only have {before} points." in response.text
+    assert _score(db_path, player["id"]) == before
+
+
+@pytest.mark.parametrize("state", ["paused", "off"])
+def test_game_103_admin_changes_points_while_paused_or_off(client, db_path, state):
+    _log_in(client)
+    conn = connect(db_path)
+    set_state(conn, state)
+    conn.close()
+    player = _player(db_path)
+    before = _score(db_path, player["id"])
+    assert _points(client, player["public_id"], "award", AMOUNT).status_code == 303
+    assert _points(client, player["public_id"], "revoke", AMOUNT).status_code == 303
+    entry = _last_entry(db_path, player["id"])["id"]
+    assert _undo(client, player["public_id"], entry).status_code == 303
+    assert _score(db_path, player["id"]) == before + AMOUNT
+
+
+def test_dec_085_admin_undoes_one_entry_once(client, db_path):
+    _log_in(client)
+    player = _player(db_path)
+    before = _score(db_path, player["id"])
+    _points(client, player["public_id"], "award", AMOUNT)
+    entry = _last_entry(db_path, player["id"])["id"]
+    response = _undo(client, player["public_id"], entry)
+    assert "done=undo" in response.headers["location"]
+    assert _score(db_path, player["id"]) == before
+    page = client.get(response.headers["location"])
+    assert "Entry undone." in page.text
+    assert f"Undo of entry {entry}" in page.text
+    assert "Undone" in page.text
+    again = _undo(client, player["public_id"], entry)
+    assert again.status_code == 400
+    assert "already undone" in again.text
+    assert _score(db_path, player["id"]) == before
+
+
+@pytest.mark.parametrize("entry", ["", "abc", "9" * 30, "999999"])
+def test_dec_085_undo_refuses_a_bad_or_unknown_entry(client, db_path, entry):
+    _log_in(client)
+    player = _player(db_path)
+    before = _score(db_path, player["id"])
+    response = _undo(client, player["public_id"], entry)
+    assert response.status_code == 400
+    assert 'data-error-code="BAD_INPUT"' in response.text
+    assert _score(db_path, player["id"]) == before
+
+
+def test_dec_085_undo_refuses_another_players_entry(client, db_path):
+    _log_in(client)
+    player = _player(db_path)
+    other = _player(db_path, "Example Church B")
+    _points(client, other["public_id"], "award", AMOUNT)
+    entry = _last_entry(db_path, other["id"])["id"]
+    other_before = _score(db_path, other["id"])
+    assert _undo(client, player["public_id"], entry).status_code == 400
+    assert _score(db_path, other["id"]) == other_before
+
+
+@pytest.mark.parametrize("path", ["award", "revoke", "undo"])
+def test_game_110_usher_cannot_change_points(client, db_path, path):
+    _log_in(client, USHER)
+    player = _player(db_path)
+    before = _score(db_path, player["id"])
+    response = _post(
+        client,
+        f"{PAGE}/{player['public_id']}/{path}",
+        {"amount": str(AMOUNT), "note": "x", "entry": "1"},
+    )
+    assert response.status_code == 403
+    assert _score(db_path, player["id"]) == before
+
+
+def test_arch_038_points_changes_need_csrf(client, db_path):
+    _log_in(client)
+    player = _player(db_path)
+    before = _score(db_path, player["id"])
+    response = client.post(
+        f"{PAGE}/{player['public_id']}/award", data={"amount": str(AMOUNT), "note": "x"}
+    )
+    assert response.status_code == 400
+    assert _score(db_path, player["id"]) == before

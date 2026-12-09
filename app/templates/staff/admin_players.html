@@ -53,6 +53,49 @@
           </form>
         </details>
       </div>
+      <div class="session-actions">
+        {# GAME-111: every manual change has a reason. Works while paused or off (GAME-103). #}
+        {% for path, label, button in [("award", "Add points", "Add"), ("revoke", "Remove points", "Remove")] %}
+        <details class="session-edit">
+          <summary class="button button-secondary">{{ label }}</summary>
+          <form class="form" method="post" action="/admin/players/{{ picked.public_id | urlencode }}/{{ path }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label for="{{ path }}_amount">Points</label>
+            <input id="{{ path }}_amount" name="amount" inputmode="numeric" pattern="[0-9]{1,{{ amount_digits }}}" maxlength="{{ amount_digits }}" autocomplete="off" required>
+            <label for="{{ path }}_note">Reason</label>
+            <input id="{{ path }}_note" name="note" maxlength="{{ note_max }}" autocomplete="off" required>
+            <button class="button" type="submit">{{ button }}</button>
+          </form>
+        </details>
+        {% endfor %}
+      </div>
+
+      {# DEC-085: undo one entry. It adds the opposite entry, so nothing is deleted. #}
+      <h2>History</h2>
+      {% for entry, when in history %}
+        <article class="card" data-entry="{{ entry.id }}">
+          <div class="title-row">
+            <p><strong>{{ "%+d" | format(entry.amount) }}</strong> · {{ entry.reason }}</p>
+            {% if entry.undone %}<span class="chip">Undone</span>{% endif %}
+          </div>
+          <p class="hint">Entry {{ entry.id }} · {{ when }}</p>
+          {% if entry.note %}<p class="hint">{{ entry.note }}</p>{% endif %}
+          {% if not entry.undone %}
+          <details class="session-edit">
+            <summary class="button button-secondary">Undo</summary>
+            <form class="form" method="post" action="/admin/players/{{ picked.public_id | urlencode }}/undo">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="entry" value="{{ entry.id }}">
+              <label for="undo_note_{{ entry.id }}">Reason (optional)</label>
+              <input id="undo_note_{{ entry.id }}" name="note" maxlength="{{ note_max }}" autocomplete="off">
+              <button class="button" type="submit">Undo entry</button>
+            </form>
+          </details>
+          {% endif %}
+        </article>
+      {% else %}
+        <p class="hint">No points yet.</p>
+      {% endfor %}
       <a class="button button-secondary" href="/admin/players">Find another</a>
     {% elif error_code %}
       <a class="button button-secondary" href="/admin/players">Find another</a>

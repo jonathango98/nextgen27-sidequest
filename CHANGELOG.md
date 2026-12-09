@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-08 · feat/admin-award-revoke · Claude Opus 5.5 / @jonathango98
+
+- What: Builds `admin.award-revoke`. On the admin player page, Add points and Remove points take a whole number (up to 6 digits, no game cap, Jonathan 1a) and a reason of up to 200 characters (Jonathan 2a). Both go through the one points service: a `manual_award` or `manual_revoke` ledger row with the note and the admin's ID, plus an audit row with the reason. Both work while paused or off. A revoke that would take the score below 0 is refused, checked inside the write lock so two admins can't race past it. New History list on the same page shows every points entry, newest first, with venue time. Undo on one entry adds the opposite `manual_undo` row pointing to it, never deletes one, and each entry is undone once. Its reason is optional and is saved as "Undo of entry N" when left blank (DEC-085). No schema change. Protected (needs Jonathan's approval, ENG-080, ENG-087): `foundation/02-game-rules.md` 1.11.0 (GAME-110, GAME-111), `05-data-model.md` 1.11.1, `06-api-and-screens.md` 1.15.0 (new `/undo` route), `13-decisions.md` 1.43.0 (DEC-085), `feature-tree.yaml` 2.6.0 (undo added to the piece). Preview seed: N/A, previews already have Test Admin and Test Player 1. Checked at 360px in Chromium and WebKit.
+- Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054). Undo added at Jonathan's request.
+- Rule IDs: GAME-103, GAME-110, GAME-111, GAME-114, ARCH-081, ARCH-050, ARCH-038, DATA-030, DEC-085, AI-013, AI-042, AI-044, ENG-108
+- Status: Done
+- PR: #108
+
 ## 2026-12-07 · feat/admin-players · Claude Opus 5.5 / @jonathango98
 
 - What: Builds `admin.players`. New `/admin/players` page (Players tile on the admin console): an admin searches by name, live with HTMX, and sees full last name, church, score, and a Locked tag, never the under-18 answer or PIN hash. Reset PIN: after the badge check, the player types a new PIN twice on the admin's phone, which unlocks the account and starts the tries from 0 (DEC-084). Change church: only a church in the sign-up list, and a name already at that church is refused by the DATA-016 index. Both write audit rows with IDs only (`pin_reset`, `church_fix`). The Home settings menu now shows the player's own first name and church, so a church fix can be checked on their phone. Also fixes SAFE-022: a locked account now unlocks itself after `auth.auto_unlock_minutes`, which the code never did before. `foundation/03-safety-privacy.md` 1.7.0 rewords SAFE-044 and `foundation/13-decisions.md` 1.42.0 logs DEC-084 (protected, needs Jonathan's approval, ENG-080, ENG-087). Preview seed: N/A, previews already have Test Admin, Test Usher, Test Player 1, and Example Churches A to C. Checked at 360px in Chromium and WebKit.

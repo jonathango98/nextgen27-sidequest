@@ -2,8 +2,8 @@
 
 - Status: PROPOSED (developers confirm at kickoff; constraints marked LOCKED are required whatever the final schema looks like)
 - Owner: Jonathan (@jonathango98)
-- Version: 1.11.0
-- Last updated: 2026-11-21
+- Version: 1.11.1
+- Last updated: 2026-12-08
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -166,8 +166,8 @@ This file lists the tables, their fields, and the database constraints that enfo
 | `id` | integer | Primary key |
 | `player_id` | integer | |
 | `amount` | integer | Positive for awards, negative for admin revocations |
-| `reason_code` | text | For example `connect_other_church`, `checkin`, `manual_award`, `manual_revoke` |
-| `source_type`, `source_id` | text, integer | The record that earned it, for example `connection`, 42 |
+| `reason_code` | text | For example `connect_other_church`, `checkin`, `manual_award`, `manual_revoke`, `manual_undo` |
+| `source_type`, `source_id` | text, integer | The record that earned it, for example `connection`, 42. An undo points to the entry it undoes, `point_ledger` (DEC-085) |
 | `note` | text, nullable | Required for manual awards and revocations (GAME-111) |
 | `created_by` | staff ID, nullable | Null when the system awarded it |
 | `created_at` | timestamp | |

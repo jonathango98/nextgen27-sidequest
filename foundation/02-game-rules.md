@@ -2,8 +2,8 @@
 
 - Status: Active (each rule has its own status)
 - Owner: Jonathan (@jonathango98)
-- Version: 1.10.0
-- Last updated: 2026-11-19
+- Version: 1.11.0
+- Last updated: 2026-12-08
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -182,8 +182,8 @@ Example Church B has 1 player with 300 points. Its church score is (300 + 5 × 9
 
 ## 10. Admin and usher powers
 
-- **GAME-110** [LOCKED] Admins can: pause and resume the game, set the game to off, end a session (GAME-026), review shared takeaways, award and revoke points by hand, reset a locked PIN (SAFE-023), fix a player's church, manage the church list, booths, hidden item numbers, fix a booth answer (GAME-046), sessions, and usher accounts, close blind box redemption on Sunday (GAME-078), mark blind boxes ran out or back in stock (GAME-076), and unlock Wrapped (WRAP-002).
-- **GAME-111** [LOCKED] Every manual award or revocation needs a written reason and writes an audit row (ARCH-050). Revocation is the only action that lowers a score (GAME-004).
+- **GAME-110** [LOCKED] Admins can: pause and resume the game, set the game to off, end a session (GAME-026), review shared takeaways, award and revoke points by hand, undo one points entry (DEC-085), reset a locked PIN (SAFE-023), fix a player's church, manage the church list, booths, hidden item numbers, fix a booth answer (GAME-046), sessions, and usher accounts, close blind box redemption on Sunday (GAME-078), mark blind boxes ran out or back in stock (GAME-076), and unlock Wrapped (WRAP-002).
+- **GAME-111** [LOCKED] Every manual award or revocation needs a written reason and writes an audit row (ARCH-050). Revocation, including an undo (DEC-085), is the only action that lowers a score (GAME-004). An undo's reason is optional: left blank, it saves "Undo of entry N".
 - **GAME-112** [LOCKED] Ushers can: scan My Code for booth visits (with the booth's answers, GAME-046), photobooth visits, hidden item turn-ins, and blind box claims, and look up a player by name to help them. Ushers cannot give arbitrary points. Only admins can (GAME-110).
 - **GAME-113** [PROPOSED] If a player's phone is dead, an usher looks the player up by name and records the same quest (booth, photobooth, hidden item, blind box claim) without a scan. The usher's account is saved on the record.
 - **GAME-114** [PROPOSED] An admin cannot revoke more points than the player has. Score never goes below 0.

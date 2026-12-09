@@ -111,3 +111,76 @@ def test_game_110_admin_resets_a_pin_and_fixes_a_church_at_min_width(
     _shot(page, tmp_path / "home-menu.png")
 
     assert errors == []
+
+
+def test_game_111_admin_adds_removes_and_undoes_points_at_min_width(
+    page: Page, live_server, test_db_path, browser_name, tmp_path
+):
+    config = load_config()
+    amount = config["points"]["connect_other_church"]  # AI-013
+    admin = f"test-admin-points-{browser_name}"
+    last = f"Points {browser_name}"
+    conn = connect(test_db_path)
+    create_account(conn, admin, FAKE_PASSWORD, "admin")
+    church = conn.execute(
+        "INSERT INTO church (name) VALUES ('Example Church A')"
+        " ON CONFLICT (name) DO UPDATE SET name = name RETURNING id"
+    ).fetchone()[0]
+    signup.create_player(
+        conn,
+        signup.Details("Test", last, church, False),
+        make_fake_pin(config["auth"]["pin_digits"]),
+        config,
+    )
+    public_id, start = conn.execute(
+        "SELECT p.public_id, coalesce(sum(l.amount), 0) FROM player p"
+        " LEFT JOIN point_ledger l ON l.player_id = p.id WHERE p.last_name = ?",
+        (last,),
+    ).fetchone()
+    conn.close()
+    errors = []
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+
+    page.goto(f"{live_server}/staff/login")
+    page.get_by_label("Username").fill(admin)
+    page.get_by_label("Password").fill(FAKE_PASSWORD)
+    page.get_by_role("button", name="Log in").click()
+    page.wait_for_url(f"{live_server}/admin")
+    page.goto(f"{live_server}/admin/players?player={public_id}")
+    card = page.locator("[data-player-card]")
+    expect(card).to_contain_text(f"{start} points")
+
+    # GAME-111: add points with a reason, like a paper backup entry (ARCH-081).
+    add = page.locator("details", has_text="Add points")
+    add.get_by_text("Add points", exact=True).click()
+    add.get_by_label("Points").fill(str(amount))
+    add.get_by_label("Reason").fill("paper fallback")
+    _shot(page, tmp_path / "points-add.png")
+    add.get_by_role("button", name="Add").click()
+    expect(page.get_by_role("status")).to_have_text("Points added.")
+    expect(card).to_contain_text(f"{start + amount} points")
+
+    # GAME-114: removing more than they have is refused.
+    remove = page.locator("details", has_text="Remove points")
+    remove.get_by_text("Remove points", exact=True).click()
+    remove.get_by_label("Points").fill(str(start + amount + 1))
+    remove.get_by_label("Reason").fill("Test reason")
+    remove.get_by_role("button", name="Remove").click()
+    expect(page.locator("[data-error-code=BAD_INPUT]")).to_be_visible()
+    _shot(page, tmp_path / "points-refused.png")
+
+    # DEC-085: undo the award with no reason. It shows Undone and has no Undo button.
+    award = page.locator("article", has_text="paper fallback")
+    award.get_by_text("Undo", exact=True).click()
+    _shot(page, tmp_path / "points-undo-open.png")
+    award.get_by_role("button", name="Undo entry").click()
+    expect(page.get_by_role("status")).to_have_text("Entry undone.")
+    expect(card).to_contain_text(f"{start} points")
+    award = page.locator("article", has_text="paper fallback")
+    expect(award.locator(".chip", has_text="Undone")).to_be_visible()
+    expect(award.get_by_text("Undo", exact=True)).to_have_count(0)
+    expect(page.get_by_text("manual undo")).to_be_visible()
+    _shot(page, tmp_path / "points-history.png")
+
+    # The refused remove above answers 400 on purpose (API-005).
+    assert [e for e in errors if "status of 400 " not in e] == []
