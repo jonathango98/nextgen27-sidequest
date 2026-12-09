@@ -2,8 +2,8 @@
 
 - Status: Active
 - Owner: Jonathan (@jonathango98)
-- Version: 1.43.0
-- Last updated: 2026-12-08
+- Version: 1.44.0
+- Last updated: 2026-12-09
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -105,6 +105,7 @@ Sources, in order of precedence:
 | DEC-083 | 2026-11-21 | On the favorite verse question, the words of the picked verse show live above "Their answer" in italics, with no translation label, from a new player route, `/bible/verse`. The words are the American Standard Version (1901), which is public domain, bundled in the repo at `app/services/bible_asv.json` with no outside service. The pickers and saved answers keep NIV numbering (WRAP-012). A verse the ASV has no words for shows no text and can still be saved. This adds one route to `06-api-and-screens.md` | Jonathan's call: the NIV text needs a Biblica license and the free NLT API ends 2027-01-01, so a bundled public-domain text is the one that keeps working | Jonathan (PR #101) |
 | DEC-084 | 2026-12-07 | On a PIN reset (SAFE-023, SAFE-044), after the badge check the player types the new PIN twice on the admin's phone, on the admin's player page. It unlocks the account and starts the tries again from 0. There is no reset code and no window where the player's phone may set a PIN | Jonathan's call: no schema change, new route, or config number, and nobody can take the account between the reset and the new PIN. The PIN is still typed only by the player and stored only as a hash (SAFE-021) | Jonathan (PR #107) |
 | DEC-085 | 2026-12-08 | An admin can undo one points entry of one player on the admin player page: a quest award, a manual award, a revoke, or another undo. The undo adds the opposite entry pointing to the one it undoes, never deletes it, and each entry is undone once. It works while paused or off (GAME-103) and never takes the score below 0 (GAME-114). The reason is optional: left blank, it saves "Undo of entry N" (changes GAME-111). An undone quest award stays undone: the player can't earn it again, because the quest record stays. Only points entries can be undone, not a PIN reset or church fix | Jonathan's call: fixes a wrong scan or award in one tap with a full trail. No schema change: the once check runs inside the write lock | Jonathan (PR #108) |
+| DEC-086 | 2026-12-09 | Admin pages get a laptop layout (UI-060): a left menu on every admin page and a dashboard on `/admin` with the game panel, the latest log entries, the review queue, and the most connections. It uses the existing routes, with no new route, and the same server checks. Phones keep the phone layout, and the switch width is `ui.admin_desktop_min_px` in `game-config.yaml` | Jonathan runs the game from a laptop on game day and wanted a clearer admin with more on one screen. He approved the mock on 2026-12-09 | Jonathan |
 
 ## 2. Resolved conflicts
 

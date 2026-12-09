@@ -5,7 +5,7 @@
 
 Every planned piece of work and what it needs first (ENG-105 to ENG-108), grouped by the week it is due (PRD-054). Pieces flow left to right in time: finishing one unlocks the pieces it points to. Run `/pick-task` to claim one.
 
-**Working** 44 · **In progress** 0 · **Ready** 6 · **Waiting** 3 · **Needs decision** 0
+**Working** 44 · **In progress** 1 · **Ready** 6 · **Waiting** 3 · **Needs decision** 0
 
 Colors: green Working, blue In progress, gold Ready, gray Waiting, red dashed Needs decision.
 
@@ -48,10 +48,13 @@ flowchart LR
     home_pages["home.pages<br/>L · easy"]
     checkin_window["checkin.window<br/>L · medium"]
     checkin_hall["checkin.hall<br/>L · hard"]
+    journal_notes["journal.notes<br/>L · medium"]
+    journal_share_review["journal.share-review<br/>L · hard"]
     admin_players["admin.players<br/>L · medium"]
     admin_award_revoke["admin.award-revoke<br/>M · hard"]
     admin_setup["admin.setup<br/>M · medium"]
     admin_audit_view["admin.audit-view<br/>M · medium"]
+    admin_desktop["admin.desktop<br/>L · medium"]
   end
   subgraph w_2026_12_18 ["Due Fri Dec 18"]
     explore_booths["explore.booths<br/>L · medium"]
@@ -63,8 +66,6 @@ flowchart LR
     leaderboards_in_app["leaderboards.in-app<br/>S · medium"]
   end
   subgraph w_2027_01_08 ["Due Fri Jan 8"]
-    journal_notes["journal.notes<br/>L · medium"]
-    journal_share_review["journal.share-review<br/>L · hard"]
     ready_logout["ready.logout<br/>S · easy"]
     ready_rate_limits["ready.rate-limits<br/>M · hard"]
     ready_backups["ready.backups<br/>M · hard"]
@@ -149,6 +150,11 @@ flowchart LR
   staff_login --> admin_audit_view
   points_audit_log --> admin_audit_view
   connections_meet --> admin_audit_view
+  admin_players --> admin_desktop
+  admin_audit_view --> admin_desktop
+  admin_setup --> admin_desktop
+  game_state_controls --> admin_desktop
+  journal_share_review --> admin_desktop
   staff_login --> screen_main
   game_state_core --> screen_main
   game_state_controls --> screen_main
@@ -182,6 +188,7 @@ flowchart LR
   classDef waiting fill:#f1f0eb,stroke:#c3c0b6,color:#545a66
   classDef decision fill:#fdeeec,stroke:#b42318,stroke-dasharray:4 3,color:#14151a
   class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_close_redemption,blind_box_handout,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booths,explore_items,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console working
+  class admin_desktop in_progress
   class checkin_hall,explore_booth_answers,photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
   class wrapped_collection,wrapped_save_image,wrapped_stat_cards waiting
 ```
@@ -232,7 +239,7 @@ flowchart LR
 
 ## In progress
 
-- None
+- `admin.desktop`: On a laptop, admin pages get a menu down the left side, and the admin home becomes a dashboard that shows the game switch, notes waiting for review, the latest log entries, and who made the most connections, all on one screen. Phones look the same as before.
 
 ## Needs a decision
 

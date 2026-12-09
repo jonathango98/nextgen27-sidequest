@@ -64,6 +64,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
+| Admin console: desktop layout and dashboard (`admin.desktop`) | `feat/admin-desktop` | draft | 2026-12-09 | Claude Opus 5.5 / @jonathango98 |
 
 ### Planned
 
