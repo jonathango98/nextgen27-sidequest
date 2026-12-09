@@ -85,5 +85,10 @@ def quest_list(cfg: dict, done: dict[str, int] | None = None) -> list[dict]:
 @router.get("/quests")
 def quests(request: Request, player: Player, conn: Db):
     done = points.award_counts(conn, player.public_id)
-    context = {"quests": quest_list(request.app.state.config, done)}
+    config = request.app.state.config
+    context = {
+        "quests": quest_list(config, done),
+        # GAME-046: the player's own booth answers, never anyone else's (03 who-sees-what).
+        "booth_answers": booths.player_answers(conn, player.public_id, config),
+    }
     return templates.TemplateResponse(request, "player/quests.html", context)

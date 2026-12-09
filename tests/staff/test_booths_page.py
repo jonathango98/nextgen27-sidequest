@@ -70,7 +70,7 @@ def test_game_110_admin_adds_booths_and_item_numbers_at_min_width(
     page.goto(f"{live_server}/admin/booths")
     card.get_by_text("Rename").click()
     card.get_by_label("New name").fill(renamed)
-    card.get_by_role("button", name="Save").click()
+    card.get_by_role("button", name="Save", exact=True).click()
     expect(
         page.locator("article", has=page.get_by_role("heading", name=renamed))
     ).to_be_visible()

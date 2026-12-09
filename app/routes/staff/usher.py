@@ -19,6 +19,8 @@ from app.rendering import templates
 from app.services import blind_boxes, booths, players
 from app.services.game_state import GAME_NOT_ON_MESSAGES, GameNotOn
 
+# GAME-046: each answer comes back as answer_<question id>.
+ANSWER_FIELD = "answer_"
 # These pages show player names, so a shared phone's browser must not keep a copy.
 NO_STORE = {"Cache-Control": "no-store"}
 
@@ -94,21 +96,38 @@ def _refused(request: Request, status: int, code: str, message: str):
 @router.post("/usher/booth", dependencies=[Depends(csrf.require_csrf)])
 def booth_visit(request: Request, staff: Usher, conn: Db, form: Form, now: Now):
     # GAME-041: one visit per booth, saved with its points. API-002: only the fragment.
+    # GAME-046: at a booth with questions, the scan shows the answer form, and its Save comes
+    # back here with a ticket in place of the scan.
     booth = form.get("booth", "")
     config = request.app.state.config
     try:
         if not (booth.isascii() and booth.isdecimal()):
             raise booths.BoothRefused(*booths.BOOTH_NOT_FOUND)
-        # ARCH-026: the server checks the code, never trusting the phone that scanned it.
-        public_id = players.public_id_from_scan(
-            form.get("payload", ""), now, config["qr"]
-        )
+        booth_id = int(booth)
+        if "ticket" in form:
+            public_id = booths.read_ticket(form["ticket"], booth_id, now)
+            answers = {
+                key.removeprefix(ANSWER_FIELD): value
+                for key, value in form.items()
+                if key.startswith(ANSWER_FIELD)
+            }
+        else:
+            # ARCH-026: the server checks the code, never trusting the phone that scanned it.
+            public_id = players.public_id_from_scan(
+                form.get("payload", ""), now, config["qr"]
+            )
+            picked = booths.find_booth(conn, booth_id)
+            questions = booths.questions_for(picked, config) if picked else []
+            if questions:
+                return _answer_form(request, conn, form, booth_id, public_id, now)
+            answers = None
         visit = booths.record_visit(
             conn,
-            booth_id=int(booth),
+            booth_id=booth_id,
             public_id=public_id,
             staff_id=staff.id,
             config=config,
+            answers=answers,
         )
     except (players.ScanRefused, booths.BoothRefused) as refused:
         return _refused(request, refused.status, refused.code, refused.message)
@@ -116,11 +135,28 @@ def booth_visit(request: Request, staff: Usher, conn: Db, form: Form, now: Now):
         # GAME-102, API-020: booth scans wait until the game is on.
         code = paused.error_code
         return _refused(request, 423, code, GAME_NOT_ON_MESSAGES[code])
+    # SAFE-028, GAME-046: the saved message never repeats the answers.
     return templates.TemplateResponse(
         request,
         "staff/partials/booth_visit.html",
         {"visit": visit, "picked": players.find(conn, public_id)},
         headers=NO_STORE,
+    )
+
+
+def _answer_form(request, conn, form, booth_id: int, public_id: str, now: float):
+    # Refuse now what Save would refuse, so the usher doesn't pick answers for nothing.
+    booth = booths.check_visit(conn, booth_id=booth_id, public_id=public_id)
+    context = {
+        "booth": booth,
+        "questions": booths.questions_for(booth, request.app.state.config),
+        "ticket": booths.make_ticket(booth_id, public_id, now),
+        "picked": players.find(conn, public_id),
+        "csrf_token": form.get("csrf_token", ""),
+        "answer_field": ANSWER_FIELD,
+    }
+    return templates.TemplateResponse(
+        request, "staff/partials/booth_questions.html", context, headers=NO_STORE
     )
 
 

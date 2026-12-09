@@ -1,0 +1,22 @@
+{# GAME-046, DEC-082: one dropdown per question, from that question's fixed list (SAFE-045).
+   Every select is required, so Save stays off until each has an answer, and the server checks
+   again. Nothing is saved until Save: the visit, its points, and the answers save together. #}
+<form class="form booth-questions" hx-post="/usher/booth" hx-target="[data-scan-outcome]" hx-swap="innerHTML">
+  {% include "staff/partials/player_card.html" %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="booth" value="{{ booth.id }}">
+  <input type="hidden" name="ticket" value="{{ ticket }}">
+  <div class="card form-card">
+    <h2 class="form-title">{{ booth.name }}</h2>
+    {% for q in questions %}
+      <label for="answer-{{ q.id }}">{{ q.question }}</label>
+      <span class="select">
+      <select id="answer-{{ q.id }}" name="{{ answer_field }}{{ q.id }}" required>
+        <option value="" selected disabled>Pick an answer</option>
+        {% for a in q.answers %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
+      </select>
+      </span>
+    {% endfor %}
+  </div>
+  <button class="button" type="submit">Save</button>
+</form>

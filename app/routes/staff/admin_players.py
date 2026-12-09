@@ -1,7 +1,8 @@
 """Admin player page: find a player, reset a locked PIN, fix their church, change points.
 
-GET /admin/players, POST /admin/players/{id}/reset-pin, /church, /award, /revoke and /undo only
-(API-001). GAME-110, GAME-111, SAFE-004, SAFE-023, SAFE-044, DATA-012, ARCH-050, DEC-085.
+GET /admin/players, POST /admin/players/{id}/reset-pin, /church, /award, /revoke, /undo and
+/booth-answers only (API-001). GAME-110, GAME-111, SAFE-004, SAFE-023, SAFE-044, DATA-012,
+ARCH-050, DEC-085, GAME-046.
 """
 
 import sqlite3
@@ -17,7 +18,7 @@ from app.db import get_db
 from app.forms import read_form
 from app.rendering import templates
 from app.routes.staff.audit import _when
-from app.services import admin_players, players, points
+from app.services import admin_players, booths, players, points
 from app.services.admin_players import PlayerFixError
 
 PAGE = "/admin/players"
@@ -27,6 +28,7 @@ DONE = {
     "award": "Points added.",
     "revoke": "Points removed.",
     "undo": "Entry undone.",
+    "answer": "Booth answer changed.",
 }
 # These pages show full names, so a shared phone's browser must not keep a copy.
 NO_STORE = {"Cache-Control": "no-store"}
@@ -70,6 +72,10 @@ def _page(
                     (entry, _when(entry.created_at, timezone))
                     for entry in admin_players.history(conn, context["picked"].id)
                 ],
+                # GAME-046: admins see booth answers and can fix a wrong one.
+                "booth_answers": booths.player_answers(
+                    conn, player, request.app.state.config
+                ),
             }
     elif query:
         context["results"], context["more"] = admin_players.search(conn, query)
@@ -153,3 +159,28 @@ def undo_entry(request: Request, staff: Admin, conn: Db, form: Form, public_id: 
     except PlayerFixError as error:
         return _page(request, conn, player=public_id, error=error)
     return _done(public_id, "undo")
+
+
+@router.post(
+    f"{PAGE}/{{public_id}}/booth-answers", dependencies=[Depends(csrf.require_csrf)]
+)
+def fix_booth_answer(
+    request: Request, staff: Admin, conn: Db, form: Form, public_id: str
+):
+    # GAME-046, ARCH-050: an admin fixes a wrong answer, only from that question's list.
+    answer_id = form.get("answer_id", "")
+    try:
+        if not (answer_id.isascii() and answer_id.isdecimal()):
+            raise booths.BoothRefused(*booths.ANSWER_NOT_FOUND)
+        booths.fix_answer(
+            conn,
+            public_id=public_id,
+            answer_id=int(answer_id),
+            answer=form.get("answer", ""),
+            admin_id=staff.id,
+            config=request.app.state.config,
+        )
+    except booths.BoothRefused as refused:
+        error = PlayerFixError(refused.status, refused.code, refused.message)
+        return _page(request, conn, player=public_id, error=error)
+    return _done(public_id, "answer")

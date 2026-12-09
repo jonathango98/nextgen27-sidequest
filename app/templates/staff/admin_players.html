@@ -70,6 +70,33 @@
         {% endfor %}
       </div>
 
+      {# GAME-046: the player's booth answers. A fix picks only from that question's list, and is audited (ARCH-050). #}
+      {% if booth_answers %}
+      <h2>Booth answers</h2>
+      {% for a in booth_answers %}
+        <article class="card stack" data-booth-answer="{{ a.id }}">
+          <p class="hint">{{ a.booth_name }} · {{ a.question }}</p>
+          <p><strong>{{ a.answer }}</strong></p>
+          {% if a.choices %}
+          <details class="session-edit">
+            <summary class="button button-secondary">Change</summary>
+            <form class="form" method="post" action="/admin/players/{{ picked.public_id | urlencode }}/booth-answers">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="answer_id" value="{{ a.id }}">
+              <label for="answer_{{ a.id }}">New answer</label>
+              <span class="select">
+              <select id="answer_{{ a.id }}" name="answer" required>
+                {% for choice in a.choices %}<option value="{{ choice }}"{% if choice == a.answer %} selected{% endif %}>{{ choice }}</option>{% endfor %}
+              </select>
+              </span>
+              <button class="button" type="submit">Save answer</button>
+            </form>
+          </details>
+          {% endif %}
+        </article>
+      {% endfor %}
+      {% endif %}
+
       {# DEC-085: undo one entry. It adds the opposite entry, so nothing is deleted. #}
       <h2>History</h2>
       {% for entry, when in history %}

@@ -5,7 +5,7 @@
 
 Every planned piece of work and what it needs first (ENG-105 to ENG-108), grouped by the week it is due (PRD-054). Pieces flow left to right in time: finishing one unlocks the pieces it points to. Run `/pick-task` to claim one.
 
-**Working** 44 · **In progress** 1 · **Ready** 5 · **Waiting** 3 · **Needs decision** 0
+**Working** 45 · **In progress** 1 · **Ready** 4 · **Waiting** 3 · **Needs decision** 0
 
 Colors: green Working, blue In progress, gold Ready, gray Waiting, red dashed Needs decision.
 
@@ -181,22 +181,14 @@ flowchart LR
   classDef ready fill:#fff4d6,stroke:#a87400,stroke-width:3px,color:#14151a
   classDef waiting fill:#f1f0eb,stroke:#c3c0b6,color:#545a66
   classDef decision fill:#fdeeec,stroke:#b42318,stroke-dasharray:4 3,color:#14151a
-  class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_close_redemption,blind_box_handout,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booths,explore_items,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console working
+  class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_close_redemption,blind_box_handout,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booth_answers,explore_booths,explore_items,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console working
   class checkin_hall in_progress
-  class explore_booth_answers,photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
+  class photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
   class wrapped_collection,wrapped_save_image,wrapped_stat_cards waiting
 ```
 
 ## Ready now
 
-- `explore.booth-answers`: Some booths ask about the player, like their personality type from a test at the booth. When the usher records the visit, they pick each answer from a list, and the points and answers save together. The player sees their own answers, and an admin can fix a wrong one. (M, medium, admin-screens, due fri dec 18)
-  - Try it:
-    1. On the PR preview, log in as Test Admin, open the booths, and give Example Booth A the example question set. Leave Example Booth B with none.
-    2. As Test Usher on a phone, scan Test Player 1's My Code at Example Booth A. Every question should show a list to pick from, and Save should stay off until each one has an answer.
-    3. Pick the answers and Save. Test Player 1's score should go up.
-    4. As Test Player 1 on a phone, open Quests. Your answers from Example Booth A should be there.
-    5. As Test Usher, scan Test Player 2 at Example Booth B. It should save with no questions.
-    6. As Test Admin, find Test Player 1 and change one booth answer. The new answer should show on Test Player 1's Quests, and the audit log should have a row for the change.
 - `photobooth.points`: Jonathan only (ENG-114). The photobooth kiosk scans a player's My Code before the first shot, and the player gets photobooth points after the shot, up to a limit each day. Only the photobooth's own server can ask for points, and it never learns the player's name. An usher can still record a visit for a player whose phone is dead. The kiosk and the photobooth's server are built in the photobooth app's own repos (06 section 2, Photobooth). Until they are, tests stand in for the photobooth's server. (M, hard, backend, due fri jan 15)
   - Try it:
     1. On the photobooth's superadmin page, make a test event with Side Quest switched on, the PR preview's address, and the preview's photobooth key. Open that event's booth link on an iPad. As Test Player 1 on a phone, scan My Code on the kiosk, then take the photos. Test Player 1's score should go up.

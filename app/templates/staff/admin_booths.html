@@ -28,9 +28,29 @@
       {% if error_code and not adding %}{% include "partials/error.html" %}{% endif %}
       <h2 id="booths-title" class="visually-hidden">Booth list</h2>
       {% for b in booths %}
-        {% set editing = form.get("booth") == b.id|string %}
+        {% set editing = form.get("booth") == b.id|string and form.get("action") != "questions" %}
         <article class="card stack" data-booth="{{ b.id }}">
           <h3>{{ b.name }}</h3>
+          {# GAME-046: the booth's question set. Locked once it has visits, so saved answers keep their questions. #}
+          {% if b.id in locked %}
+            <p class="hint" data-question-set>{% if b.question_set %}Questions: {{ b.question_set }}{% else %}No questions{% endif %}. Locked, since this booth has visits.</p>
+          {% elif question_sets %}
+            <form class="form" method="post" action="/admin/booths">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="action" value="questions">
+              <input type="hidden" name="booth" value="{{ b.id }}">
+              <label for="questions-{{ b.id }}">Questions</label>
+              <span class="select">
+              <select id="questions-{{ b.id }}" name="question_set">
+                <option value="">No questions</option>
+                {% for key, count in question_sets.items() %}
+                  <option value="{{ key }}"{% if b.question_set == key %} selected{% endif %}>{{ key }} ({{ count }} {{ "question" if count == 1 else "questions" }})</option>
+                {% endfor %}
+              </select>
+              </span>
+              <button class="button button-secondary" type="submit">Save questions</button>
+            </form>
+          {% endif %}
           {# Renaming keeps the booth, so its visits and points stay with it. Booths are never deleted. #}
           <details class="session-edit"{% if editing %} open{% endif %}>
             <summary class="button button-secondary">Rename</summary>
