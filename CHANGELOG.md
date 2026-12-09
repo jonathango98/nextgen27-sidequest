@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-08 · feat/admin-award-revoke · Claude Opus 5.5 / @jonathango98
+
+- What: Claims `admin.award-revoke`: an admin awards or revokes points by hand with a written reason, including paper backup entries.
+- Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054).
+- Rule IDs: GAME-103, GAME-111, GAME-114, ARCH-081, ENG-101, ENG-108
+- Status: Started
+- PR: draft
+
 ## 2026-12-07 · feat/admin-players · Claude Opus 5.5 / @jonathango98
 
 - What: Builds `admin.players`. New `/admin/players` page (Players tile on the admin console): an admin searches by name, live with HTMX, and sees full last name, church, score, and a Locked tag, never the under-18 answer or PIN hash. Reset PIN: after the badge check, the player types a new PIN twice on the admin's phone, which unlocks the account and starts the tries from 0 (DEC-084). Change church: only a church in the sign-up list, and a name already at that church is refused by the DATA-016 index. Both write audit rows with IDs only (`pin_reset`, `church_fix`). The Home settings menu now shows the player's own first name and church, so a church fix can be checked on their phone. Also fixes SAFE-022: a locked account now unlocks itself after `auth.auto_unlock_minutes`, which the code never did before. `foundation/03-safety-privacy.md` 1.7.0 rewords SAFE-044 and `foundation/13-decisions.md` 1.42.0 logs DEC-084 (protected, needs Jonathan's approval, ENG-080, ENG-087). Preview seed: N/A, previews already have Test Admin, Test Usher, Test Player 1, and Example Churches A to C. Checked at 360px in Chromium and WebKit.
