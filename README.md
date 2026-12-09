@@ -64,6 +64,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
+| `explore.booth-answers` Booths ask questions and ushers pick each answer from a list | `feat/explore-booth-answers` | draft | 2026-12-09 | Claude Opus 5.5 / @OwenTjandra |
 
 ### Planned
 
