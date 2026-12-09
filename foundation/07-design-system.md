@@ -2,8 +2,8 @@
 
 - Status: PROPOSED (everything here may change until the designer signs off)
 - Owner: Jonathan (@jonathango98)
-- Version: 1.11.0
-- Last updated: 2026-11-19
+- Version: 1.12.0
+- Last updated: 2026-12-09
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -114,6 +114,7 @@ Page changes on the phone (UI-059). Only `transform` and `opacity` move. The sli
 - **UI-039** [PROPOSED] The Journal form's main button is "Submit" with its points pill. An outlined Cancel button under it goes back to Home without saving (UI-035, DEC-062).
 
 The design mockups show a scan going to the icebreaker first and the points result after it. GAME-016 settles it (DEC-042): each player's points land when they type their own answer, so build this order.
+- **UI-060** [PROPOSED] Admin pages on a laptop (DEC-086). At `ui.admin_desktop_min_px` wide and up, every admin page swaps the top bar for a black menu down the left side: Dashboard, Review, Sessions, Players, Log, Staff, Churches, Booths, Hidden items, then Main screen, Usher view, and Log out at the bottom, with the current page in Pear. `/admin` becomes a dashboard: the game panel across the top, then the latest log entries, and beside them Review (how many notes wait and the oldest few) and the players with the most connections. Sessions, Staff, Churches, Booths, Hidden items, and the Log show as tables, Review shows notes side by side, and Players keeps the search list on the left with the picked player on the right. Narrower screens and phones keep the phone layout (UI-002). The usher console never gets the menu. The desktop styles load only on staff pages, so player pages download nothing more (UI-004).
 
 ## 5. Main screen
 

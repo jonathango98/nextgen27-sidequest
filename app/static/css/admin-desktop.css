@@ -1,0 +1,494 @@
+/* Admin pages on a laptop (UI-060, DEC-086).
+   Only admin pages load this file, with media="(min-width: ui.admin_desktop_min_px)", so phones and
+   narrow windows never use it (UI-002) and player pages never download it (UI-004).
+   The page markup is the phone markup: this file only lays it out wider. */
+
+/* The frame: the left menu replaces the top bar */
+body.admin-frame {
+  display: grid;
+  grid-template-columns: var(--admin-side-width) minmax(0, 1fr);
+  align-items: start;
+}
+
+.admin-frame > .top-bar {
+  display: none;
+}
+
+.admin-frame > .content {
+  max-width: var(--admin-content-max);
+  padding: var(--space-6) var(--space-6) var(--space-6);
+}
+
+.admin-frame .card {
+  padding: var(--admin-gap);
+}
+
+.admin-frame .button {
+  min-height: var(--tap-min);
+  font-size: var(--font-size-body);
+}
+
+/* The menu (hidden on phones by its `hidden` attribute) */
+.admin-side[hidden] {
+  display: flex;
+}
+
+.admin-side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--admin-gap) var(--space-3);
+  overflow-y: auto;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+
+.admin-side :focus-visible {
+  outline-color: var(--color-accent);
+}
+
+.admin-side .brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-brand);
+  font-weight: var(--font-weight-button);
+  white-space: nowrap;
+}
+
+.admin-side .role-pill {
+  margin-left: auto;
+}
+
+.admin-side ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-side nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Keyboard users can jump past the menu to the page */
+.admin-skip:not(:focus) {
+  position: absolute;
+  width: var(--sr-size);
+  height: var(--sr-size);
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.admin-side nav > ul + ul {
+  padding-top: var(--space-3);
+  border-top: thin solid var(--color-side-line);
+}
+
+.admin-side a,
+.admin-side button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-field);
+  font: inherit;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-button);
+  text-align: left;
+  text-decoration: none;
+  color: var(--color-on-primary);
+  background: none;
+  cursor: pointer;
+}
+
+.admin-side a:hover,
+.admin-side button:hover {
+  background: var(--color-side-hover);
+}
+
+.admin-side a[aria-current="page"] {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+.admin-side svg {
+  flex: none;
+}
+
+.admin-side form {
+  margin: 0;
+}
+
+.admin-side-count {
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+a[aria-current="page"] .admin-side-count {
+  color: var(--color-accent);
+  background: var(--color-primary);
+}
+
+.admin-side-foot {
+  margin-top: auto;
+}
+
+.admin-side-foot p {
+  margin: 0 var(--space-3) var(--space-2);
+  font-size: var(--font-size-small);
+  color: var(--color-on-primary-muted);
+}
+
+/* The main screen sheet opens in the middle, not from the bottom */
+.sheet:target {
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet-panel {
+  width: min(var(--sheet-width), 100%);
+  border-radius: var(--radius);
+}
+
+/* Dashboard: the game panel across the top, the log on the left, everything else on the right */
+.stack:has(> .dash) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(var(--review-card-min), 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  gap: var(--admin-gap);
+  align-items: start;
+}
+
+.dash[hidden] {
+  display: contents;
+}
+
+.admin-frame .tile-grid {
+  display: none;
+}
+
+.stack:has(> .dash) > #game-state {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-6);
+}
+
+.stack:has(> .dash) > #game-state h2 {
+  font-size: var(--font-size-staff-state-wide);
+}
+
+.stack:has(> .dash) > #game-state h2 {
+  white-space: nowrap;
+}
+
+#game-state .segmented {
+  flex: 0 1 var(--sheet-width);
+}
+
+.dash-log {
+  grid-column: 1;
+  grid-row: 2 / -1;
+}
+
+.dash-review {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.dash-busy {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+.stack:has(> .dash) > #blind-boxes {
+  grid-column: 2;
+  grid-row: 4;
+}
+
+.dash-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.dash-head h2 {
+  margin: 0;
+}
+
+.dash-head a {
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-button);
+  white-space: nowrap;
+}
+
+.dash-feed,
+.dash-notes,
+.dash-bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-feed li {
+  padding: var(--space-3) 0;
+  border-top: thin solid var(--color-hairline);
+}
+
+.dash-feed p {
+  margin: 0;
+}
+
+.dash-count {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.dash-count strong {
+  margin-right: var(--space-2);
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-dash-count);
+  font-weight: var(--font-weight-title);
+  line-height: 1;
+  letter-spacing: var(--title-tracking);
+  color: var(--color-text);
+}
+
+.dash-notes li {
+  padding: var(--space-3) 0;
+  border-top: thin solid var(--color-hairline);
+}
+
+.dash-notes .hint {
+  display: block;
+  font-weight: var(--font-weight-button);
+}
+
+.dash-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.dash-bar-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.dash-bar-row strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-bar {
+  display: block;
+  height: var(--dash-bar-height);
+  margin-top: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-track);
+}
+
+.dash-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+}
+
+/* Add forms stay a readable width */
+.admin-frame .session-add,
+.admin-frame form:has(> .form-card) {
+  max-width: var(--sheet-width);
+}
+
+/* Sessions, Staff, Churches, Booths: each card becomes a table row with three columns:
+   name, details, buttons. An open Edit or Rename form takes the whole row. */
+/* The section holds the columns and each row uses them (subgrid), so every row lines up. */
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  column-gap: var(--space-5);
+  row-gap: 0;
+}
+
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > * {
+  grid-column: 1 / -1;
+}
+
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-auto-flow: row dense;
+  align-items: center;
+  row-gap: var(--space-1);
+  padding: var(--space-3) var(--space-1);
+  border: 0;
+  border-top: thin solid var(--color-hairline);
+  border-radius: 0;
+}
+
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > .title-row,
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > h3 {
+  grid-column: 1;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+:is(#sessions, #accounts, #churches) > article.card > p {
+  grid-column: 2;
+  margin: 0;
+}
+
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > .session-actions,
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > form,
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > details {
+  grid-column: 3;
+  justify-self: end;
+}
+
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > .session-actions {
+  flex-wrap: nowrap;
+}
+
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > .session-actions > * {
+  flex: none;
+}
+
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > .session-actions .button,
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > form .button,
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > details > summary.button {
+  width: auto;
+  padding: 0 var(--space-5);
+}
+
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > .session-actions:has(details[open]),
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > details[open] {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+}
+
+:is(#sessions, #accounts, #churches, [aria-labelledby="booths-title"]) > article.card > .session-actions:has(details[open]) {
+  flex-wrap: wrap;
+}
+
+/* Hidden items: the numbers in columns */
+.item-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--item-col-min), 1fr));
+  column-gap: var(--space-6);
+}
+
+.item-list li {
+  border-top: thin solid var(--color-hairline);
+}
+
+.item-list .button {
+  width: auto;
+}
+
+/* Log: each entry is one row, what happened, who and when, and why */
+.stack:has(> .review-tabs-2) {
+  gap: 0;
+}
+
+.review-tabs-2 {
+  max-width: var(--sheet-width);
+  margin-bottom: var(--space-4);
+}
+
+.review-tabs-2 ~ article.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  column-gap: var(--space-5);
+  padding: var(--space-3) var(--space-1);
+  border: 0;
+  border-top: thin solid var(--color-hairline);
+  border-radius: 0;
+}
+
+.review-tabs-2 ~ article.card > p {
+  margin: 0;
+}
+
+/* Review: notes side by side */
+#review {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--review-card-min), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+#review > :not(article) {
+  grid-column: 1 / -1;
+}
+
+#review .review-tabs {
+  max-width: var(--admin-content-max);
+}
+
+/* Players: the search stays on the left, the picked player on the right */
+.players-layout {
+  display: grid;
+  grid-template-columns: var(--player-search-width) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.player-search[hidden],
+.player-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.player-search {
+  grid-column: 1;
+  position: sticky;
+  top: var(--space-6);
+  max-height: calc(100dvh - 2 * var(--space-6));
+  overflow-y: auto;
+}
+
+.player-detail,
+.players-layout > .button {
+  grid-column: 2;
+}
+
+.player-detail .find-another {
+  display: none;
+}
+
+.player-search .row-list a {
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-field);
+}
+
+.player-search .row-list a[aria-current="page"] {
+  background: var(--color-accent);
+}

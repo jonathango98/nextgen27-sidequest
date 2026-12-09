@@ -2,8 +2,8 @@
 #
 # Status: Active
 # Owner: Jonathan (@jonathango98)
-# Version: 1.11.0
-# Last updated: 2026-11-19
+# Version: 1.12.0
+# Last updated: 2026-12-09
 # Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 #
 # How to read this file
@@ -135,3 +135,4 @@ load_test:
 ui:
   min_viewport_px: 360                # UI-002 PROPOSED: narrowest phone width every screen must work at
   min_tap_target_px: 48               # UI-003 PROPOSED: smallest tap target
+  admin_desktop_min_px: 1024          # UI-060 PROPOSED: from this width up, admin pages use the laptop layout (DEC-086)

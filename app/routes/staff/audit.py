@@ -7,6 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
+from app.auth import csrf
 from app.auth.staff import CurrentStaff, require_role
 from app.db import get_db
 from app.rendering import templates
@@ -27,8 +28,12 @@ def _when(created_at: str, timezone: str) -> str:
 
 
 def _page(request: Request, tab: str, context: dict):
-    context |= {"tabs": TABS, "tab": tab}
-    return templates.TemplateResponse(request, "staff/audit.html", context)
+    # UI-060: the admin menu's Log out needs the token (ARCH-038).
+    token = csrf.token_for(request)
+    context |= {"tabs": TABS, "tab": tab, "csrf_token": token}
+    response = templates.TemplateResponse(request, "staff/audit.html", context)
+    csrf.set_token(response, token)
+    return response
 
 
 @router.get("/admin/audit")

@@ -171,4 +171,17 @@
   --font-size-staff-state: 36px;
   --state-dot-size: 12px;
   --sr-size: 1px;
+  /* Admin pages on a laptop (UI-060): the left menu, the dashboard, and the wide tables */
+  --color-side-hover: #1f1f1f; /* a menu item under the pointer, on black */
+  --color-side-line: #333333; /* the line between menu groups, decoration only */
+  --admin-side-width: 248px;
+  --admin-content-max: 1280px;
+  --admin-gap: 20px;
+  --font-size-staff-state-wide: 56px;
+  --font-size-dash-count: 64px;
+  --dash-bar-height: 10px;
+  --player-search-width: 360px;
+  --review-card-min: 320px;
+  --item-col-min: 220px;
+  --sheet-width: 480px;
 }

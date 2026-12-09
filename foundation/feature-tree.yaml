@@ -2,8 +2,8 @@
 #
 # Status: Active
 # Owner: Jonathan (@jonathango98)
-# Version: 2.6.0
-# Last updated: 2026-12-08
+# Version: 2.7.0
+# Last updated: 2026-12-09
 # Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 #
 # How to read this file (rules in 16-feature-tree.md, ENG-105 to ENG-112)
@@ -712,6 +712,24 @@ pieces:
     safety_review: true
     rules: [ARCH-050, ARCH-062]
     learn: how to spot cheating patterns with a query
+  - id: admin.desktop
+    feature: admin
+    what: On a laptop, admin pages get a menu down the left side, and the admin home becomes a dashboard that shows the game switch, notes waiting for review, the latest log entries, and who made the most connections, all on one screen. Phones look the same as before.
+    try_it:
+      - On the PR preview, log in as Test Admin on a laptop with the window wide. You should see the menu on the left and the dashboard with the game panel, Review, the log, and Most connections.
+      - Click each menu item. Each page should open with its current item marked, and Sessions, Staff, Churches, and Log should show tables.
+      - Open Players, type a name, and pick a player. The search list should stay on the left with the player on the right.
+      - Press Pause on the dashboard. The panel should turn gray. Reload the page, and the pause should be at the top of the log.
+      - Make the window narrow, or open the same pages on a phone. They should look like before, with the gear menu and back links.
+      - "Try to break it: log in as Test Usher on a laptop. The usher console should have no admin menu."
+    needs: [admin.players, admin.audit-view, admin.setup, game-state.controls, journal.share-review]
+    open: []
+    area: admin-screens
+    size: L
+    level: medium
+    safety_review: true
+    rules: [UI-060, UI-002, UI-004, GAME-110, SAFE-007, ARCH-050, ARCH-062]
+    learn: how one page gets a second layout for wide screens with CSS
 
   # Main screen views
   - id: screen.main

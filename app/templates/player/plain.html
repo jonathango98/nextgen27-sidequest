@@ -1,11 +1,16 @@
 <!doctype html>
+{# UI-060: a logged-in admin on an admin page gets the laptop menu. require_role() sets request.state.staff,
+   so error pages and the usher console never get it. #}
+{% set admin_nav = request is defined and request.url.path.startswith("/admin") and request.state.staff is defined and request.state.staff.role == "admin" %}
 <html lang="en">
 <head>
   {% include "player/head.html" %}
+  {# UI-004: only staff pages load the laptop styles, and only a wide screen uses them. #}
+  {% if admin_nav %}<link rel="stylesheet" media="(min-width: {{ request.app.state.config['ui']['admin_desktop_min_px'] }}px)" href="{{ static_url('css/admin-desktop.css') }}">{% endif %}
   <title>{% block title %}Side Quest{% endblock %}</title>
 </head>
 {# For pages before login: no score or bottom bar. API-004: HTMX sends the CSRF token in a header. #}
-<body class="plain" hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'>
+<body class="plain{% if admin_nav %} admin-frame{% endif %}" hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'>
   {# Staff pages show the role next to the name (UI-008). Admin-only pages set role_label. #}
   {% set role = role_label or (staff.role | capitalize if staff else none) %}
   <header class="top-bar">
@@ -40,7 +45,8 @@
       </div>
     {% endif %}
   </header>
-  <main class="content">
+  {% if admin_nav %}{% include "staff/partials/admin_nav.html" %}{% endif %}
+  <main class="content" id="page">
     {% block content %}{% endblock %}
   </main>
 </body>
