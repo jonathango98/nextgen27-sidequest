@@ -20,12 +20,12 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
-## 2026-12-08 · feat/explore-items · Claude Opus 5.5 / @marcjason2012
+## 2026-12-09 · feat/explore-items · Claude Opus 5.5 / @marcjason2012
 
-- What: Claims `explore.items`: an usher records that a player turned in a hidden item, and only the first player to turn in each item number gets the points.
+- What: Builds `explore.items`. `claim_item()` in the booths service checks the game is on, the item number, and the player, then marks the item claimed only if nobody has (`UPDATE … WHERE claimed_by IS NULL` under the write lock, with the migration 0014 trigger as a second guard, DATA-025), and pays `points.hidden_item` through the one points service in the same transaction (GAME-043, AI-041, AI-013). `POST /usher/hidden-item` (already in 06) checks the scanned code on the server (ARCH-026) and refuses a second turn-in of a number with 409 `ITEM_CLAIMED`, an unknown number with 404, a bad number with 400, and a paused or off game with 423 (GAME-102). The usher console gets a Hidden items button that opens `/usher?task=item` on the existing route: an Item number field above the scanner, and a Back to booth scans button that keeps the picked booth, or Game booth: blind box claims from `blind-box.handout` (#110). After a save the number field clears, so the next item needs its own number. Quests counts the player's turned-in items. No schema change. Preview seed: fake item numbers 1 to 3 if missing, numbers only (ENG-113, SAFE-010). Tests: 18 service test cases, 16 route test cases, a Quests test, and a browser test at 360px in Chromium and WebKit, no console errors. Not in this piece: recording an item for a player with a dead phone (GAME-113), since the route spec says scan My Code. Found while building: the Booths row on Quests still shows "0 done" after booth visits pay points (left from `explore.booths`, not changed here, AI-010).
 - Why: Picked through `/pick-task`. Due 2026-12-18 (PRD-054).
-- Rule IDs: GAME-043, DATA-025, SAFE-010, SAFE-026, ENG-101
-- Status: Started
+- Rule IDs: GAME-043, GAME-102, GAME-112, DATA-025, DATA-027, SAFE-010, SAFE-026, SAFE-028, ARCH-026, AI-013, AI-041, AI-042, AI-044, ENG-108, ENG-113
+- Status: Done
 - PR: #111
 
 ## 2026-12-08 · feat/blind-box-handout · Claude Opus 5.5 / @OwenTjandra
