@@ -19,7 +19,7 @@ USHER = ("test-usher-1", "test password only 2")
 CONFIG = load_config()
 SCREEN_CFG = CONFIG["main_screen"]
 BOOTH = CONFIG["points"]["booth_visit"]
-PARTIALS = [f"/screen/{view}" for view in main_screen.VIEWS]
+PARTIALS = [f"/screen/{view}" for view in (*main_screen.VIEWS, main_screen.RECAP)]
 
 
 @pytest.fixture
@@ -306,3 +306,151 @@ def test_game_087_boards_never_show_while_off(client, db_path, view):
     html = _get(client, f"/screen/{view}").text
     assert _view(html) == "offline"
     assert "Example Church A" not in html and "Test1" not in html
+
+
+def _takeaway(db_path, visibility, status, text, n=1):
+    """A fake player's note on a fake ended session (ENG-047)."""
+    _add_player(db_path, n, "Example Church A", "Lastname", BOOTH)
+    conn = connect(db_path)
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO session (public_id, title, ended_at)"
+            " VALUES ('pub-s1', 'Example Session 1', '2027-03-05T10:00:00Z')"
+        )
+        conn.execute(
+            "INSERT INTO takeaway (player_id, session_id, text, visibility, review_status)"
+            " SELECT p.id, s.id, ?, ?, ? FROM player p, session s"
+            " WHERE p.public_id = ? AND s.public_id = 'pub-s1'",
+            (text, visibility, status, f"fake-{n}"),
+        )
+    finally:
+        conn.close()
+
+
+def test_safe_018_takeaway_wall_shows_first_name_and_church(client, db_path):
+    _takeaway(db_path, "shared_named", "approved", "Example approved takeaway")
+    html = _get(client, "/screen/takeaways").text
+    assert "Example approved takeaway" in html
+    assert "Test1 · Example Church A" in html
+    assert "Lastname" not in html  # SAFE-004
+    assert "Coming soon" not in html
+
+
+def test_safe_018_anonymous_takeaway_shows_anonymous(client, db_path):
+    _takeaway(db_path, "shared_anonymous", "approved", "Example anonymous takeaway")
+    html = _get(client, "/screen/takeaways").text
+    assert "Example anonymous takeaway" in html
+    assert "Anonymous" in html
+    assert "Test1" not in html and "Example Church A" not in html
+
+
+@pytest.mark.parametrize(
+    "visibility,status",
+    [
+        ("private", "not_needed"),
+        ("shared_named", "pending"),
+        ("shared_named", "rejected"),
+        ("shared_anonymous", "hidden"),
+    ],
+)
+def test_safe_018_takeaway_wall_never_shows_unapproved_notes(
+    client, db_path, visibility, status
+):
+    _takeaway(db_path, visibility, status, "Example note not for the wall")
+    html = _get(client, "/screen/takeaways").text
+    assert "Example note not for the wall" not in html
+    assert "No takeaways yet" in html
+
+
+def test_dec_069_takeaway_wall_stays_up_while_paused(client, db_path):
+    _takeaway(db_path, "shared_named", "approved", "Example approved takeaway")
+    _set(db_path, "paused")
+    assert "Example approved takeaway" in _get(client, "/screen/takeaways").text
+
+
+def test_ui_040_takeaway_wall_never_shows_while_off(client, db_path):
+    _takeaway(db_path, "shared_named", "approved", "Example approved takeaway")
+    _set(db_path, "off")
+    html = _get(client, "/screen/takeaways").text
+    assert _view(html) == "offline"
+    assert "Example approved takeaway" not in html
+
+
+def _verse_pair(db_path):
+    """Two fake players from different churches who typed a verse for each other."""
+    _add_player(db_path, 1, "Example Church A", "Lastname", BOOTH)
+    _add_player(db_path, 2, "Example Church B", "Othername", BOOTH)
+    conn = connect(db_path)
+    try:
+        ids = [
+            conn.execute("SELECT id FROM player WHERE public_id = ?", (p,)).fetchone()[
+                0
+            ]
+            for p in ("fake-1", "fake-2")
+        ]
+        pair = conn.execute(
+            "INSERT INTO connection (player_low_id, player_high_id, scanner_id,"
+            " question_category, is_same_church) VALUES (?, ?, ?, 'verse', 0)",
+            (*sorted(ids), ids[0]),
+        ).lastrowid
+        for typed_by, about in (ids, ids[::-1]):
+            conn.execute(
+                "INSERT INTO icebreaker_answer"
+                " (connection_id, about_player_id, typed_by_player_id, answer_text)"
+                " VALUES (?, ?, ?, 'John 3:16')",
+                (pair, about, typed_by),
+            )
+    finally:
+        conn.close()
+
+
+def _stat(html, label):
+    return re.search(rf"<dt>{label}</dt><dd>([^<]+)</dd>", html).group(1)
+
+
+def test_wrap_020_recap_link_shows_the_totals(client, db_path):
+    _verse_pair(db_path)
+    _takeaway(db_path, "shared_named", "approved", "Example approved takeaway", n=3)
+    html = _get(client, "/screen/recap").text
+    assert _view(html) == "recap"
+    assert _stat(html, "connections made") == "1"
+    assert _stat(html, "churches connected") == "1"
+    assert _stat(html, "takeaways shared") == "1"
+    assert _stat(html, "most collected verse") == "John 3:16"
+    assert "Coming soon" not in html
+    # The recap is not one of the turns, so it goes on to the first view.
+    assert _next(html) == main_screen.VIEWS[0]
+
+
+def test_wrap_020_empty_recap_says_none_yet(client):
+    html = _get(client, "/screen/recap").text
+    assert _stat(html, "connections made") == "0"
+    assert _stat(html, "most collected verse") == "None yet"
+
+
+def test_wrap_022_recap_shows_no_names(client, db_path):
+    _verse_pair(db_path)
+    _takeaway(db_path, "shared_named", "approved", "Example approved takeaway", n=3)
+    html = _get(client, "/screen/recap").text
+    for name in ("Test1", "Test2", "Test3", "Lastname", "Othername", "Example Church"):
+        assert name not in html
+    assert "Example approved takeaway" not in html
+
+
+def test_ui_044_off_game_with_recap_picked_shows_the_totals(client, db_path):
+    _verse_pair(db_path)
+    _set(db_path, "off")
+    _log_in(client, *ADMIN)
+    _pick(client, "recap")
+    html = _get(client, "/screen").text
+    assert _view(html) == "recap"
+    assert _stat(html, "connections made") == "1"
+    assert _next(html) == main_screen.VIEWS[0]
+
+
+def test_ui_044_off_game_with_offline_picked_hides_the_recap_link_too(client, db_path):
+    _verse_pair(db_path)
+    _set(db_path, "off")
+    html = _get(client, "/screen/recap").text
+    assert _view(html) == "offline"
+    assert "John 3:16" not in html

@@ -49,6 +49,7 @@ from app.services import (
     connections,
     leaderboards,
     players,
+    recap,
     sessions,
     staff,
 )
@@ -79,6 +80,7 @@ async def lifespan(app: FastAPI):
             blind_boxes.seed_preview(conn, app.state.config)
             journal_service.seed_preview(conn, sessions.PREVIEW_ENDED_SESSION)
             booths.seed_preview(conn)
+            recap.seed_preview(conn)
     finally:
         conn.close()
     yield

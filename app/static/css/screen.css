@@ -223,6 +223,75 @@ html {
   text-overflow: ellipsis;
 }
 
+/* Takeaway wall (SAFE-018): one approved shared note in the board column. */
+.screen-takeaway {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--screen-text);
+}
+
+.screen-quote {
+  margin: 0;
+  font-size: calc(var(--screen-text) * var(--screen-scale-quote));
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--screen-quote-lines);
+  line-clamp: var(--screen-quote-lines);
+  overflow: hidden;
+}
+
+.screen-by {
+  color: var(--color-screen-muted);
+}
+
+/* Conference recap (WRAP-020): big Pear numbers over small labels, totals only (WRAP-022). */
+.screen-recap {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  gap: calc(var(--screen-stat-gap) * var(--screen-unit));
+}
+
+.screen-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  border-top: calc(var(--screen-hairline-width) * var(--screen-unit)) solid var(--color-screen-hairline);
+  padding-top: calc(var(--screen-cell-gap) * var(--screen-unit));
+}
+
+.screen-stat dt {
+  color: var(--color-screen-muted);
+}
+
+.screen-stat dd {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: calc(var(--screen-text) * var(--screen-scale-stat));
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-screen-accent);
+}
+
+.screen-stat-verse {
+  grid-column: 1 / -1;
+}
+
+.screen-stat-verse dd {
+  font-size: calc(var(--screen-text) * var(--screen-scale-verse));
+  color: var(--color-screen-text);
+  overflow-wrap: break-word;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .screen-view {
     transition: none;

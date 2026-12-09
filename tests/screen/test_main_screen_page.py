@@ -289,3 +289,126 @@ def test_ui_008_main_screen_is_flat_kairos(browser: Browser, live_server, test_d
 def _to_rgb(hex_color: str) -> str:
     h = hex_color.lstrip("#")
     return "rgb({}, {}, {})".format(*(int(h[i : i + 2], 16) for i in (0, 2, 4)))
+
+
+def _approved_takeaway(test_db_path, text):
+    """A fake player's approved anonymous note on a fake ended session (ENG-047), once per run."""
+    conn = connect(test_db_path)
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO church (name) VALUES ('Example Church Wall')"
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO player"
+            " (public_id, first_name, last_name, church_id, is_under_18, pin_hash)"
+            " SELECT 'fake-wall', 'Test Wall', 'Player', id, 0, 'not-a-real-hash'"
+            " FROM church WHERE name = 'Example Church Wall'"
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO session (public_id, title, ended_at)"
+            " VALUES ('pub-wall', 'Example Session Wall', '2027-03-05T10:00:00Z')"
+        )
+        conn.execute("DELETE FROM takeaway WHERE text LIKE 'Example wall%'")
+        conn.execute(
+            "INSERT INTO takeaway (player_id, session_id, text, visibility, review_status)"
+            " SELECT p.id, s.id, ?, 'shared_anonymous', 'approved' FROM player p, session s"
+            " WHERE p.public_id = 'fake-wall' AND s.public_id = 'pub-wall'",
+            (text,),
+        )
+        # Only this note is approved, so the wall's random pick is always it.
+        conn.execute(
+            "UPDATE takeaway SET review_status = 'hidden'"
+            " WHERE review_status = 'approved' AND text NOT LIKE 'Example wall%'"
+        )
+    finally:
+        conn.close()
+
+
+def _off_view(test_db_path, view):
+    conn = connect(test_db_path)
+    try:
+        conn.execute("UPDATE game_state SET screen_off_view = ?", (view,))
+    finally:
+        conn.close()
+
+
+# A long takeaway, so the test shows the wall stops it before the bottom of the screen.
+LONG = "Example wall " + " ".join(["takeaway words that keep going"] * 80)
+
+
+def test_safe_018_takeaway_wall_fits_a_1080p_screen(
+    browser: Browser, live_server, test_db_path, tmp_path
+):
+    _approved_takeaway(test_db_path, LONG)
+    context = browser.new_context(viewport=HD, ignore_https_errors=True)
+    page = context.new_page()
+    errors = _errors(page)
+    try:
+        page.clock.install()
+        page.goto(_url(live_server))
+        expect(page.get_by_role("heading", name="player leaderboard.")).to_be_visible()
+        # takeaways is the third view, two turns on (API-031).
+        page.clock.run_for(CFG["main_screen"]["rotate_seconds"] * 1000)
+        expect(page.get_by_role("heading", name="church leaderboard.")).to_be_visible()
+        page.clock.run_for(CFG["main_screen"]["rotate_seconds"] * 1000)
+        expect(page.get_by_role("heading", name="takeaways.")).to_be_visible()
+        expect(page.locator(".screen-by")).to_have_text("Anonymous")
+        for selector in (".screen-quote", ".screen-by"):
+            assert (
+                _px(page, selector, "font-size")
+                >= CFG["main_screen"]["min_text_px_1080p"]
+            )
+        quote = page.locator(".screen-quote").bounding_box()
+        by = page.locator(".screen-by").bounding_box()
+        assert quote["y"] + quote["height"] <= by["y"]
+        assert by["y"] + by["height"] <= HD["height"]  # the long note never runs off
+        expect(page.locator("#screen-view")).to_have_css("opacity", "1")
+        page.screenshot(path=tmp_path / "takeaways-1080.png")
+        assert errors == []
+    finally:
+        context.close()
+
+
+def test_wrap_020_recap_fits_a_1080p_screen_with_no_names(
+    browser: Browser, live_server, test_db_path, tmp_path
+):
+    _set(test_db_path, "off")
+    _off_view(test_db_path, "recap")
+    context = browser.new_context(viewport=HD, ignore_https_errors=True)
+    page = context.new_page()
+    errors = _errors(page)
+    try:
+        page.goto(_url(live_server))
+        expect(page.get_by_role("heading", name="conference recap.")).to_be_visible()
+        stats = page.locator(".screen-stat")
+        expect(stats).to_have_count(4)
+        for label in ("dt", "dd"):
+            assert (
+                _px(page, f".screen-stat >> nth=0 >> {label}", "font-size")
+                >= CFG["main_screen"]["min_text_px_1080p"]
+            )
+        last = stats.nth(3).bounding_box()
+        assert last["y"] + last["height"] <= HD["height"]
+        # WRAP-022: no person's name on the recap, only totals.
+        expect(page.locator("#screen-view")).not_to_contain_text("Test")
+        expect(page.locator("#screen-view")).to_have_css("opacity", "1")
+        page.screenshot(path=tmp_path / "recap-1080.png")
+        assert errors == []
+    finally:
+        _off_view(test_db_path, "offline")
+        context.close()
+
+
+def test_wrap_020_recap_fits_min_width(page: Page, live_server, test_db_path, tmp_path):
+    _set(test_db_path, "off")
+    _off_view(test_db_path, "recap")
+    errors = _errors(page)
+    try:
+        page.goto(_url(live_server))
+        expect(page.get_by_role("heading", name="conference recap.")).to_be_visible()
+        width = CFG["ui"]["min_viewport_px"]
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+        page.screenshot(path=tmp_path / "recap-360.png", full_page=True)
+        assert errors == []
+    finally:
+        _off_view(test_db_path, "offline")

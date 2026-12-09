@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-09 · feat/recap-screen · Claude Opus 5.5 / @OwenTjandra
 
-- What: Claims `recap.screen`: the main screen's takeaway view shows approved shared takeaways one at a time, and the Sunday recap shows conference totals and the most collected verse, with no names.
-- Why: Picked through `/pick-task`. Due 2027-01-15 (PRD-054). Last piece of the recap feature.
-- Rule IDs: WRAP-020, WRAP-021, WRAP-022, WRAP-012, SAFE-018, DEC-008, UI-044, ENG-101
-- Status: Started
+- What: Builds `recap.screen`, the last recap piece. The main screen's takeaways view shows one approved shared takeaway at random, with first name and church, or "Anonymous" with neither sent to the page (SAFE-018, SAFE-009), through a new `journal.random_approved()` on the same query rules as the Summary page. A long takeaway stops with an ellipsis so it fits 1080p (UI-041). New `app/services/recap.py` returns totals only, no player fields (WRAP-022): connections, different church pairs with a connection (WRAP-021), approved shared takeaways (a rejected or pending one never counts), and the most collected verse answer, a tie going to the one collected first (WRAP-012). `top_verse()` takes an optional player, so Wrapped card 3 (#116) can reuse it. While the game is off with Recap picked, the main screen shows the totals (UI-044), and `GET /screen/recap` from 06 shows them too, behind the same key (ARCH-037), so the AV team can check before Sunday. No schema change. Preview seed: 3 fake players with no PIN and no points, and 2 verse connections, so a preview recap has a top verse (ENG-113). Checked at 1080p and 360px in Chromium and WebKit, with screenshots. Removes the recap Planned row (ENG-108).
+- Why: Picked through `/pick-task`. Due 2027-01-15 (PRD-054). Finishes the recap feature.
+- Rule IDs: WRAP-020, WRAP-021, WRAP-022, WRAP-012, SAFE-018, SAFE-009, SAFE-004, DEC-008, DEC-069, UI-040, UI-041, UI-044, ARCH-037, ENG-108, ENG-113, AI-042, AI-044
+- Status: Done
 - PR: #117
 
 ## 2026-12-09 · feat/explore-booth-answers · Claude Opus 5.5 / @OwenTjandra

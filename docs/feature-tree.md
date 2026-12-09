@@ -5,7 +5,7 @@
 
 Every planned piece of work and what it needs first (ENG-105 to ENG-108), grouped by the week it is due (PRD-054). Pieces flow left to right in time: finishing one unlocks the pieces it points to. Run `/pick-task` to claim one.
 
-**Working** 45 · **In progress** 2 · **Ready** 3 · **Waiting** 3 · **Needs decision** 0
+**Working** 46 · **In progress** 1 · **Ready** 3 · **Waiting** 3 · **Needs decision** 0
 
 Colors: green Working, blue In progress, gold Ready, gray Waiting, red dashed Needs decision.
 
@@ -181,8 +181,8 @@ flowchart LR
   classDef ready fill:#fff4d6,stroke:#a87400,stroke-width:3px,color:#14151a
   classDef waiting fill:#f1f0eb,stroke:#c3c0b6,color:#545a66
   classDef decision fill:#fdeeec,stroke:#b42318,stroke-dasharray:4 3,color:#14151a
-  class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_close_redemption,blind_box_handout,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booth_answers,explore_booths,explore_items,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console working
-  class checkin_hall,recap_screen in_progress
+  class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_close_redemption,blind_box_handout,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booth_answers,explore_booths,explore_items,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,recap_screen,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console working
+  class checkin_hall in_progress
   class photobooth_points,photobooth_screen,wrapped_cards ready
   class wrapped_collection,wrapped_save_image,wrapped_stat_cards waiting
 ```
@@ -213,7 +213,6 @@ flowchart LR
 ## In progress
 
 - `checkin.hall`: An admin makes a link to a session's hall check-in page and types the time check-in closes. The page shows a check-in code that keeps changing, so a photo of it soon stops working, and a big countdown to that time. A player scans it to check in, and the first players to check in get the most points.
-- `recap.screen`: Big-screen views for everyone. The takeaway wall shows one takeaway at a time that a player shared and an admin approved. The Sunday recap shows how many connections were made, how many church pairs met, how many takeaways were shared, and the Bible verse people collected most, with no names.
 
 ## Needs a decision
 

@@ -381,6 +381,25 @@ def list_approved(conn: sqlite3.Connection) -> list[SharedNote]:
     ]
 
 
+def random_approved(conn: sqlite3.Connection) -> SharedNote | None:
+    """One approved shared note picked at random, for the main screen (SAFE-018, DEC-069).
+
+    Same rules as the Summary page: first name and church, or neither when anonymous (SAFE-009).
+    """
+    row = conn.execute(
+        "SELECT s.title, t.text, t.visibility, p.first_name, c.name AS church"
+        " FROM takeaway AS t JOIN session AS s ON s.id = t.session_id"
+        " JOIN player AS p ON p.id = t.player_id JOIN church AS c ON c.id = p.church_id"
+        " WHERE t.visibility <> 'private' AND t.review_status = 'approved'"
+        " ORDER BY random() LIMIT 1",
+    ).fetchone()
+    if row is None:
+        return None
+    if row["visibility"] == "shared_named":
+        return SharedNote(row["title"], row["text"], row["first_name"], row["church"])
+    return SharedNote(row["title"], row["text"], None, None)
+
+
 # ENG-113, AI-047: shared notes for the PR preview, so Review and Summary have something to show.
 # Written by the leaderboard preview players. Obviously fake (SAFE-031).
 PREVIEW_NOTES = (
