@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-08 · feat/admin-award-revoke · Claude Opus 5.5 / @jonathango98
 
-- What: Claims `admin.award-revoke`: an admin awards or revokes points by hand with a written reason, including paper backup entries.
-- Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054).
-- Rule IDs: GAME-103, GAME-111, GAME-114, ARCH-081, ENG-101, ENG-108
-- Status: Started
+- What: Builds `admin.award-revoke`. On the admin player page, Add points and Remove points take a whole number (up to 6 digits, no game cap, Jonathan 1a) and a reason of up to 200 characters (Jonathan 2a). Both go through the one points service: a `manual_award` or `manual_revoke` ledger row with the note and the admin's ID, plus an audit row with the reason. Both work while paused or off. A revoke that would take the score below 0 is refused, checked inside the write lock so two admins can't race past it. New History list on the same page shows every points entry, newest first, with venue time. Undo on one entry adds the opposite `manual_undo` row pointing to it, never deletes one, and each entry is undone once. Its reason is optional and is saved as "Undo of entry N" when left blank (DEC-085). No schema change. Protected (needs Jonathan's approval, ENG-080, ENG-087): `foundation/02-game-rules.md` 1.11.0 (GAME-110, GAME-111), `05-data-model.md` 1.11.1, `06-api-and-screens.md` 1.15.0 (new `/undo` route), `13-decisions.md` 1.43.0 (DEC-085), `feature-tree.yaml` 2.6.0 (undo added to the piece). Preview seed: N/A, previews already have Test Admin and Test Player 1. Checked at 360px in Chromium and WebKit.
+- Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054). Undo added at Jonathan's request.
+- Rule IDs: GAME-103, GAME-110, GAME-111, GAME-114, ARCH-081, ARCH-050, ARCH-038, DATA-030, DEC-085, AI-013, AI-042, AI-044, ENG-108
+- Status: Done
 - PR: #108
 
 ## 2026-12-07 · feat/admin-players · Claude Opus 5.5 / @jonathango98
