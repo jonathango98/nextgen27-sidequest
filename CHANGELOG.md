@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-09 · feat/wrapped-stat-cards · Claude Opus 5.5 / @marcjason2012
+
+- What: Started `wrapped.stat-cards`: Wrapped cards 2, 4, 5, and 6 show the player's own numbers. People you met, takeaway counts (never the words), play style with blind boxes earned, and the together totals with their church's numbers.
+- Why: Picked through `/pick-task`. Due 2027-01-15 (PRD-054). Fills four of the six cards `wrapped.cards` added.
+- Rule IDs: WRAP-010, WRAP-013, WRAP-017, GAME-081, ENG-101
+- Status: Started
+- PR: draft
+
 ## 2026-12-09 · feat/wrapped-cards · Claude Opus 5.5 / @marcjason2012
 
 - What: Built `wrapped.cards`. `wrapped.unlock()` sets `game_state.wrapped_unlocked` and writes a `wrapped_unlock` audit row together under the write lock, once, with no lock-again (WRAP-002, GAME-110, ARCH-013, ARCH-050). `POST /admin/wrapped/unlock` (06) is admin only with CSRF, from a new Wrapped panel on the admin console that asks first, and works without JavaScript (API-007). `GET /wrapped` sends only the "Your Wrapped unlocks on Sunday." note while locked, so a typed card address shows nothing more, and works whatever the game state once unlocked (GAME-108). Unlocked, it shows the six cards of 08 in order (WRAP-010): a Pear Welcome card with the player's own first name only (WRAP-032), then cards 2 to 6 with their titles only, to be filled by `wrapped.stat-cards` and `wrapped.collection`. `wrapped.js` turns them into a deck: swipe, Back and Next, or the arrow keys, with each card at `#card-N` so a reload keeps it. Cards slide with `--motion-enter`, and change at once with Reduce Motion on (UI-055). Without JavaScript they stack down the page. Wrapped is on `plain.html`, so the page slide does not apply (UI-059). No new tables or preview data: the column was already there, and Wrapped starts locked for try-it step 1. Checked at 360px in Chromium and WebKit, with Reduce Motion on and off.
