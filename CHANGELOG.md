@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Picked through `/pick-task`. Due 2026-12-18 (PRD-054). Finishes the Blind boxes feature.
 - Rule IDs: GAME-078, GAME-108, GAME-110, API-020, GAME-076, GAME-077, DATA-029, DEC-078
 - Status: Started
-- PR: draft
+- PR: #112
 
 ## 2026-12-08 · feat/blind-box-handout · Claude Opus 5.5 / @OwenTjandra
 
