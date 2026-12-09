@@ -53,9 +53,35 @@
           <p class="hint">
             {% if row.start_label %}Starts {{ row.start_label }}. Check-in opens {{ s.checkin_open_minutes }} min before.{% else %}No start time.{% endif %}
           </p>
+          {# GAME-021, GAME-024, GAME-027: worked out from stored times when the page loads. #}
+          <p class="hint" data-checkin="{{ row.checkin }}">
+            {%- if row.checkin == "scheduled" %}Check-in opens on its own at {{ row.opens_label }}.
+            {%- elif row.checkin == "not_opened" %}Check-in is not open.
+            {%- elif row.checkin == "open" %}<strong>Check-in is open.</strong> {% if s.starts_at %}It closes at the start time.{% else %}It stays open until you close it.{% endif %}
+            {%- else %}Check-in is closed.{% endif -%}
+          </p>
+          {# OPS-006: scans are refused unless the game is on (GAME-102, GAME-108). #}
+          {% if row.checkin == "open" and state != "on" %}<p class="hint" data-checkin-warning>The game is {{ labels[state]|lower }}, so check-in scans are refused.</p>{% endif %}
           <p class="hint" data-ended="{{ 'yes' if s.ended_at else 'no' }}">{% if s.ended_at %}Takeaways are open.{% else %}Not ended yet.{% endif %}</p>
           {# GAME-026: an ended session has nothing left to end. One form per button, so it works without JavaScript too (API-007). #}
           {# End and Edit sit side by side. An open Edit form takes the whole row. #}
+          {# GAME-027: Open check-in only for a session with no start time. GAME-024: Close any time before it closes, and it stays closed, so it asks first. #}
+          {# Its own full-width row, so three buttons never squeeze into one row on the smallest phone (UI-002). #}
+          {% if row.checkin in ("not_opened", "scheduled", "open") %}
+            <div class="session-actions">
+              {% if row.checkin == "not_opened" %}
+                <form method="post" action="/admin/sessions/{{ s.public_id }}/open-checkin" hx-post="/admin/sessions/{{ s.public_id }}/open-checkin" hx-target="#sessions" hx-select="#sessions" hx-swap="outerHTML">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="button button-secondary" type="submit">Open check-in</button>
+                </form>
+              {% else %}
+                <form method="post" action="/admin/sessions/{{ s.public_id }}/close-checkin" hx-post="/admin/sessions/{{ s.public_id }}/close-checkin" hx-target="#sessions" hx-select="#sessions" hx-swap="outerHTML" hx-confirm="Close check-in for {{ s.title }}? It can't open again.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="button button-secondary" type="submit">Close check-in</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endif %}
           <div class="session-actions">
             {% if not s.ended_at %}
               <form method="post" action="/admin/sessions/{{ s.public_id }}/end" hx-post="/admin/sessions/{{ s.public_id }}/end" hx-target="#sessions" hx-select="#sessions" hx-swap="outerHTML" hx-confirm="End {{ s.title }}? A paused game turns back on, and takeaways open.">

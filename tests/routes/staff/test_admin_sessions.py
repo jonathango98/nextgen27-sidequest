@@ -1,5 +1,6 @@
 import copy
 import re
+from html import unescape
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.auth import csrf, session
 from app.db import connect
 from app.main import create_app
-from app.services import qr
+from app.services import qr, sessions
 from app.services.game_state import current_state, set_state
 from app.services.staff import create_account
 
@@ -252,6 +253,8 @@ def test_ops_001_sessions_page_says_auto_pause_is_only_a_backup(client, monkeypa
         ("get", "/admin/sessions"),
         ("post", "/admin/sessions"),
         ("post", "/admin/sessions/anything/end"),
+        ("post", "/admin/sessions/anything/open-checkin"),
+        ("post", "/admin/sessions/anything/close-checkin"),
     ],
 )
 def test_game_110_usher_is_refused(client, db_path, method, path):
@@ -279,6 +282,10 @@ def test_arch_038_session_forms_need_csrf(client, db_path):
     _set(db_path, "paused")
     assert client.post("/admin/sessions", data=FORM).status_code == 400
     assert client.post(f"/admin/sessions/{row['public_id']}/end").status_code == 400
+    for press in ("open-checkin", "close-checkin"):
+        path = f"/admin/sessions/{row['public_id']}/{press}"
+        assert client.post(path).status_code == 400
+    assert _sessions(db_path)[0]["checkin_closed_at"] is None
     assert len(_sessions(db_path)) == 1
     assert _state(db_path) == "paused"
 
@@ -306,3 +313,142 @@ def test_api_005_refused_add_reopens_the_add_form(client, db_path):
     response = _post(client, "/admin/sessions", {**FORM, "title": ""})
     assert response.status_code == 400
     assert '<details class="session-edit session-add" open>' in response.text
+
+
+# GAME-021, GAME-024, GAME-027, OPS-006: check-in on the Sessions page. FORM starts at 09:30 venue
+# time (15:30 UTC), and check-in opens 15 minutes before. The server clock is set by hand.
+UNTIMED = {"title": "Example Session 2"}
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    def set_now(utc):
+        monkeypatch.setattr(sessions, "now_utc", lambda: utc)
+
+    return set_now
+
+
+def _card(html, title):
+    # One session's card, so a check on it can't match another card.
+    match = re.search(
+        rf'<article class="card stack"[^>]*>\s*<div class="title-row">\s*<h3>{title}</h3>'
+        r".*?</article>",
+        html,
+        re.DOTALL,
+    )
+    assert match, title
+    return match.group(0)
+
+
+def test_game_021_page_says_when_check_in_opens_on_its_own(client, db_path, clock):
+    clock("2027-03-06T15:00:00Z")
+    _log_in(client, *ADMIN)
+    _added(client, db_path)
+    card = _card(client.get("/admin/sessions").text, "Example Session 1")
+    assert "Check-in opens on its own at 9:15 AM." in card
+    assert 'data-checkin="scheduled"' in card
+    assert "Open check-in" not in card  # GAME-027: a start time needs no button
+    assert "Close check-in" in card  # GAME-024: whenever they choose
+
+
+def test_game_021_page_shows_check_in_open_before_the_start(client, db_path, clock):
+    clock("2027-03-06T15:20:00Z")
+    _log_in(client, *ADMIN)
+    _added(client, db_path)
+    card = _card(client.get("/admin/sessions").text, "Example Session 1")
+    assert "Check-in is open.</strong> It closes at the start time." in card
+    assert "Close check-in" in card
+
+
+def test_game_024_page_shows_check_in_closed_at_the_start(client, db_path, clock):
+    clock("2027-03-06T15:30:00Z")
+    _log_in(client, *ADMIN)
+    _added(client, db_path)
+    card = _card(client.get("/admin/sessions").text, "Example Session 1")
+    assert 'data-checkin="closed"' in card
+    assert "Check-in is closed." in card
+    assert "check-in</button>" not in card  # nothing left to open or close
+
+
+def test_game_027_admin_opens_check_in_by_hand(client, db_path):
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path, UNTIMED)
+    card = _card(client.get("/admin/sessions").text, "Example Session 2")
+    assert "Check-in is not open." in card
+    assert "Open check-in" in card and "Close check-in" not in card
+    response = _post(client, f"/admin/sessions/{row['public_id']}/open-checkin")
+    assert response.status_code == 200
+    assert "Check-in for Example Session 2 is open." in response.text
+    card = _card(response.text, "Example Session 2")
+    assert "It stays open until you close it." in card
+    assert "Close check-in" in card and "Open check-in" not in card
+    assert _sessions(db_path)[0]["checkin_opened_at"]
+    actions = [r[0] for r in _db(db_path, "SELECT action FROM audit_log ORDER BY id")]
+    assert actions == ["session_add", "checkin_open"]
+
+
+def test_game_027_opening_a_timed_session_by_hand_changes_nothing(
+    client, db_path, clock
+):
+    clock("2027-03-06T15:00:00Z")
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path)
+    response = _post(client, f"/admin/sessions/{row['public_id']}/open-checkin")
+    assert "check-in opens on its own. Nothing changed." in response.text
+    assert _sessions(db_path)[0]["checkin_opened_at"] is None
+
+
+def test_game_024_admin_closes_check_in_and_it_stays_closed(client, db_path):
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path, UNTIMED)
+    _post(client, f"/admin/sessions/{row['public_id']}/open-checkin")
+    response = _post(client, f"/admin/sessions/{row['public_id']}/close-checkin")
+    assert response.status_code == 200
+    assert "Check-in for Example Session 2 is closed." in response.text
+    assert "Check-in is closed." in _card(response.text, "Example Session 2")
+    assert _sessions(db_path)[0]["checkin_closed_at"]
+    # GAME-025: closed check-in never opens again.
+    response = _post(client, f"/admin/sessions/{row['public_id']}/open-checkin")
+    assert "has closed and can't open again." in unescape(response.text)
+    actions = [r[0] for r in _db(db_path, "SELECT action FROM audit_log ORDER BY id")]
+    assert actions == ["session_add", "checkin_open", "checkin_close"]
+
+
+def test_game_024_close_check_in_asks_first(client, db_path):
+    _log_in(client, *ADMIN)
+    _added(client, db_path)
+    html = client.get("/admin/sessions").text
+    forms = re.findall(r'<form [^>]*/close-checkin"[^>]*>', html)
+    assert len(forms) == 1
+    assert "hx-confirm=" in forms[0]
+
+
+def test_api_002_htmx_check_in_press_gets_the_page_with_the_list(client, db_path):
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path, UNTIMED)
+    response = _post(
+        client,
+        f"/admin/sessions/{row['public_id']}/open-checkin",
+        **{"HX-Request": "true"},
+    )
+    assert response.status_code == 200
+    assert '<section id="sessions"' in response.text
+
+
+@pytest.mark.parametrize("press", ["open-checkin", "close-checkin"])
+def test_api_005_check_in_on_an_unknown_session_is_not_found(client, press):
+    _log_in(client, *ADMIN)
+    response = _post(client, f"/admin/sessions/nosuchsession/{press}")
+    assert response.status_code == 404
+    assert 'data-error-code="NOT_FOUND"' in response.text
+
+
+@pytest.mark.parametrize("state", ["paused", "off"])
+def test_ops_006_open_check_in_warns_when_the_game_is_not_on(client, db_path, state):
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path, UNTIMED)
+    _post(client, f"/admin/sessions/{row['public_id']}/open-checkin")
+    assert "data-checkin-warning" not in client.get("/admin/sessions").text
+    _set(db_path, state)
+    html = client.get("/admin/sessions").text
+    assert f"The game is {state}, so check-in scans are refused." in html
