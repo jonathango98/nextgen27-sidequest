@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Picked through `/pick-task`. Due 2026-12-18 (PRD-054). Unlocks `blind-box.close-redemption`.
 - Rule IDs: GAME-073, GAME-075, GAME-102, DATA-026, DATA-029, GAME-076
 - Status: Started
-- PR: draft
+- PR: #110
 
 ## 2026-12-08 · feat/admin-award-revoke · Claude Opus 5.5 / @jonathango98
 

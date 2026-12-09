@@ -62,7 +62,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
-| `blind-box.handout` An usher hands over a blind box and the game remembers it | `feat/blind-box-handout` | draft | 2026-12-08 | Claude Opus 5.5 / @OwenTjandra |
+| `blind-box.handout` An usher hands over a blind box and the game remembers it | `feat/blind-box-handout` | #110 | 2026-12-08 | Claude Opus 5.5 / @OwenTjandra |
 
 ### Planned
 
