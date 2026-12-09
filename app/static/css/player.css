@@ -1502,6 +1502,35 @@ a.menu-item {
   text-decoration: none;
 }
 
+/* Hidden item numbers (SAFE-010: numbers only): the number, then Remove or Turned in */
+.row-list.item-list {
+  padding: 0 var(--space-4);
+}
+
+.item-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tab-min);
+  padding: var(--space-2) 0;
+}
+
+.item-list .item-number {
+  font-weight: 600;
+}
+
+.item-list .button {
+  padding: var(--space-2) var(--space-4);
+}
+
+/* A saved booth visit: the green message the usher checks (GAME-041) */
+.booth-saved {
+  border-color: var(--color-success);
+  color: var(--color-success);
+  font-weight: 600;
+}
+
 /* The player an usher found: a Pear card (SAFE-028: name and church only) */
 .player-card {
   border-color: var(--color-accent);

@@ -1,7 +1,7 @@
 """Usher and admin consoles (ARCH-035, GAME-112), the admin's game switch (GAME-101, GAME-110),
 and the admin's main screen panel (ARCH-037, UI-044).
 GET /usher, GET /admin, POST /admin/game-state, and POST /admin/screen-off-view only (API-001). The usher console has the
-scanner. The other tools come with their own pieces.
+scanner and the booth picker (GAME-041). The other tools come with their own pieces.
 """
 
 import sqlite3
@@ -16,7 +16,7 @@ from app.auth.staff import CurrentStaff, require_role
 from app.db import get_db
 from app.forms import read_form
 from app.rendering import templates
-from app.services import game_state, journal, main_screen
+from app.services import booths, game_state, journal, main_screen
 
 PANEL = "staff/partials/game_state.html"
 SCREEN_PANEL = "staff/partials/main_screen.html"
@@ -37,6 +37,7 @@ def _console(
     conn: sqlite3.Connection | None = None,
     error: str | None = None,
     panel: str = PANEL,
+    extra: dict | None = None,
 ) -> Response:
     token = csrf.token_for(request)
     context = {
@@ -53,6 +54,8 @@ def _console(
         context["off_view"] = main_screen.off_view(conn)
         # SAFE-007: the Review tile shows how many shared notes are waiting.
         context["waiting"] = journal.review_counts(conn)["pending"]
+    if extra:
+        context |= extra
     if error:
         context |= {"error_code": "BAD_INPUT", "message": error}
     # API-002: HTMX gets only the panel it posted from, a normal browser gets the whole console.
@@ -65,8 +68,14 @@ def _console(
 
 
 @router.get("/usher")
-def usher_console(request: Request, staff: Usher):
-    return _console(request, staff, "usher")
+def usher_console(request: Request, staff: Usher, conn: Db, booth: str = ""):
+    # GAME-041: the usher picks their booth once, and it stays in the address, so a reload
+    # keeps it. Each scan then records a visit there. No booth: a scan only says who it is.
+    picked = None
+    if booth.isascii() and booth.isdecimal():
+        picked = booths.find_booth(conn, int(booth))
+    extra = {"booths": booths.list_booths(conn), "booth": picked}
+    return _console(request, staff, "usher", extra=extra)
 
 
 @router.get("/admin")
