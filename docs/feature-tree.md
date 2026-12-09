@@ -5,7 +5,7 @@
 
 Every planned piece of work and what it needs first (ENG-105 to ENG-108), grouped by the week it is due (PRD-054). Pieces flow left to right in time: finishing one unlocks the pieces it points to. Run `/pick-task` to claim one.
 
-**Working** 42 · **In progress** 0 · **Ready** 8 · **Waiting** 3 · **Needs decision** 0
+**Working** 42 · **In progress** 1 · **Ready** 7 · **Waiting** 3 · **Needs decision** 0
 
 Colors: green Working, blue In progress, gold Ready, gray Waiting, red dashed Needs decision.
 
@@ -182,7 +182,8 @@ flowchart LR
   classDef waiting fill:#f1f0eb,stroke:#c3c0b6,color:#545a66
   classDef decision fill:#fdeeec,stroke:#b42318,stroke-dasharray:4 3,color:#14151a
   class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_handout,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booths,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console working
-  class blind_box_close_redemption,checkin_hall,explore_booth_answers,explore_items,photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
+  class blind_box_close_redemption in_progress
+  class checkin_hall,explore_booth_answers,explore_items,photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
   class wrapped_collection,wrapped_save_image,wrapped_stat_cards waiting
 ```
 
@@ -206,14 +207,6 @@ flowchart LR
   - Try it:
     1. As Test Usher on the PR preview, record test item number 1 for Test Player 1. The score should go up.
     2. Record the same number for Test Player 2. It should be refused with a clear message.
-- `blind-box.close-redemption`: On Sunday the game is off, but players can still collect their blind boxes until an admin presses a button to close collecting. Admins also get a button to say the blind boxes ran out, which players see on their phone, and a button to undo it. (M, medium, admin-screens, due fri dec 18)
-  - Try it:
-    1. With the game set to off, log in as Test Usher and claim a box for Test Player 1, which should work.
-    2. Then log in as Test Admin, tap Close redemption, and try another claim, which should now be refused.
-    3. Also check that points still cannot be earned while the game is off.
-    4. As Test Admin, tap Blind boxes ran out. On Test Player 1's phone, Open Box and the Claim box button on Home should say the blind boxes ran out, with no box progress bar and no count.
-    5. As Test Usher, try to claim a box for Test Player 1. It should be refused with a friendly message.
-    6. As Test Admin, tap Back in stock. The phone should go back to normal, and a claim should work again.
 - `photobooth.points`: Jonathan only (ENG-114). The photobooth kiosk scans a player's My Code before the first shot, and the player gets photobooth points after the shot, up to a limit each day. Only the photobooth's own server can ask for points, and it never learns the player's name. An usher can still record a visit for a player whose phone is dead. The kiosk and the photobooth's server are built in the photobooth app's own repos (06 section 2, Photobooth). Until they are, tests stand in for the photobooth's server. (M, hard, backend, due fri jan 15)
   - Try it:
     1. On the photobooth's superadmin page, make a test event with Side Quest switched on, the PR preview's address, and the preview's photobooth key. Open that event's booth link on an iPad. As Test Player 1 on a phone, scan My Code on the kiosk, then take the photos. Test Player 1's score should go up.
@@ -244,7 +237,7 @@ flowchart LR
 
 ## In progress
 
-- None
+- `blind-box.close-redemption`: On Sunday the game is off, but players can still collect their blind boxes until an admin presses a button to close collecting. Admins also get a button to say the blind boxes ran out, which players see on their phone, and a button to undo it.
 
 ## Needs a decision
 
