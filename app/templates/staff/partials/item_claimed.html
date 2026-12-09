@@ -1,0 +1,4 @@
+{# GAME-043: the green message the usher checks (OPS runbook). SAFE-028: first name, initial, church only. #}
+<p class="card booth-saved" role="status">Saved! {{ picked.first_name }} {{ picked.last_initial }}. earned {{ claim.earned }} points for item {{ claim.item_number }}. Keep the item at the booth.</p>
+{% include "staff/partials/player_card.html" %}
+{% with oob = true %}{% include "staff/partials/item_number_field.html" %}{% endwith %}

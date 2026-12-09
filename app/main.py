@@ -44,6 +44,7 @@ from app.routes.staff import sessions as staff_sessions
 from app.routes.staff import usher as staff_usher
 from app.services import (
     blind_boxes,
+    booths,
     churches,
     connections,
     leaderboards,
@@ -77,6 +78,7 @@ async def lifespan(app: FastAPI):
             connections.seed_preview_activity(conn)
             blind_boxes.seed_preview(conn, app.state.config)
             journal_service.seed_preview(conn, sessions.PREVIEW_ENDED_SESSION)
+            booths.seed_preview(conn)
     finally:
         conn.close()
     yield

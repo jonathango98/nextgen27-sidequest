@@ -1,0 +1,3 @@
+{# GAME-043: the number printed on the item. Sent with each scan (hx-include on the scan form).
+   Also swapped in empty after a save (hx-swap-oob), so the next item needs its own number. #}
+<input id="item-number" name="item_number" inputmode="numeric" pattern="[0-9]*" maxlength="{{ number_max|string|length }}" autocomplete="off" value=""{% if oob %} hx-swap-oob="true"{% endif %}>
