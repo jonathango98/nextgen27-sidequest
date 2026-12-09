@@ -16,8 +16,17 @@ AUDIT_ACTION = "wrapped_unlock"
 
 @dataclass(frozen=True)
 class Card:
+    """One Wrapped card.
+
+    `lines` show on the player's own screen. `image_lines` are the only words the saved picture
+    gets besides the title (WRAP-032, wrapped_image.py): the player's own first name, their own
+    numbers, and the card 6 church totals. Never another person's name (like the first friend on
+    card 2) or the top verse text (card 3). Those go in `lines` only.
+    """
+
     title: str
     lines: tuple[str, ...] = ()
+    image_lines: tuple[str, ...] = ()
 
 
 def is_unlocked(conn: sqlite3.Connection) -> bool:
@@ -67,11 +76,10 @@ def cards(first_name: str) -> tuple[Card, ...]:
     titles for now. Their numbers come with `wrapped.stat-cards` (2, 4, 5, 6) and
     `wrapped.collection` (3). Every card stays positive (WRAP-031).
     """
+    welcome = (f"Hi, {first_name}.", "Here's how your weekend at NextGen went.")
     return (
-        Card(
-            "NextGen 2027 Wrapped",
-            (f"Hi, {first_name}.", "Here's how your weekend at NextGen went."),
-        ),
+        # WRAP-032: the player's own first name may go in the picture.
+        Card("NextGen 2027 Wrapped", welcome, welcome),
         Card("People you met"),  # WRAP-011
         Card("Your collection"),  # WRAP-012
         Card("Your journal"),  # WRAP-013

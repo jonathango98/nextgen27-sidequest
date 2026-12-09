@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-09 · feat/wrapped-save-image · Claude Opus 5.5 / @OwenTjandra
 
-- What: Claims `wrapped.save-image`: a Save button that downloads a Wrapped card as a picture, made on the server, showing only the player's first name and their own numbers (WRAP-032, WRAP-033).
-- Why: Picked through `/pick-task`. Due 2027-01-15 (PRD-054).
-- Rule IDs: WRAP-032, WRAP-033, ENG-101
-- Status: Started
+- What: Building `wrapped.save-image`. Done so far (part 1): adds Pillow 13.0.0, pinned in `pyproject.toml` and both requirements files, because WRAP-033 and DEC-048 say the server makes the Save as image file with Pillow (AI-021). Each Wrapped `Card` gets `image_lines`, the only words the picture gets besides the title: the player's own first name, own numbers, and card 6 church totals, never another person's name or the top verse text (WRAP-032). New `app/services/wrapped_image.py` draws a 1080x1920 PNG from only a card's title and image lines, with the main screen colors read from tokens.css (UI-001), the same Outfit and Inter font files the pages use, and the white K mark. It never reads the database. Still to come (part 2): the download route and the Save as image button, once Jonathan answers the route proposal on #119 (API-001, AI-050). No page changes yet, so no browser check.
+- Why: Picked through `/pick-task`. Due 2027-01-15 (PRD-054). Needs Jonathan first for part 2: the route that hands the picture to the phone is not in `06-api-and-screens.md` yet.
+- Rule IDs: WRAP-032, WRAP-033, DEC-048, API-001, UI-001, AI-021, AI-042, AI-050, ENG-101
+- Status: In progress
 - PR: #118
 
 ## 2026-12-09 · feat/wrapped-cards · Claude Opus 5.5 / @marcjason2012
