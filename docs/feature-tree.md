@@ -5,7 +5,7 @@
 
 Every planned piece of work and what it needs first (ENG-105 to ENG-108), grouped by the week it is due (PRD-054). Pieces flow left to right in time: finishing one unlocks the pieces it points to. Run `/pick-task` to claim one.
 
-**Working** 42 · **In progress** 0 · **Ready** 8 · **Waiting** 3 · **Needs decision** 0
+**Working** 42 · **In progress** 1 · **Ready** 7 · **Waiting** 3 · **Needs decision** 0
 
 Colors: green Working, blue In progress, gold Ready, gray Waiting, red dashed Needs decision.
 
@@ -182,7 +182,8 @@ flowchart LR
   classDef waiting fill:#f1f0eb,stroke:#c3c0b6,color:#545a66
   classDef decision fill:#fdeeec,stroke:#b42318,stroke-dasharray:4 3,color:#14151a
   class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_handout,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booths,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console working
-  class blind_box_close_redemption,checkin_hall,explore_booth_answers,explore_items,photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
+  class explore_items in_progress
+  class blind_box_close_redemption,checkin_hall,explore_booth_answers,photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
   class wrapped_collection,wrapped_save_image,wrapped_stat_cards waiting
 ```
 
@@ -202,10 +203,6 @@ flowchart LR
     4. As Test Player 1 on a phone, open Quests. Your answers from Example Booth A should be there.
     5. As Test Usher, scan Test Player 2 at Example Booth B. It should save with no questions.
     6. As Test Admin, find Test Player 1 and change one booth answer. The new answer should show on Test Player 1's Quests, and the audit log should have a row for the change.
-- `explore.items`: An usher records that a player turned in a hidden item, which only the first player can do. (M, medium, admin-screens, due fri dec 18)
-  - Try it:
-    1. As Test Usher on the PR preview, record test item number 1 for Test Player 1. The score should go up.
-    2. Record the same number for Test Player 2. It should be refused with a clear message.
 - `blind-box.close-redemption`: On Sunday the game is off, but players can still collect their blind boxes until an admin presses a button to close collecting. Admins also get a button to say the blind boxes ran out, which players see on their phone, and a button to undo it. (M, medium, admin-screens, due fri dec 18)
   - Try it:
     1. With the game set to off, log in as Test Usher and claim a box for Test Player 1, which should work.
@@ -244,7 +241,7 @@ flowchart LR
 
 ## In progress
 
-- None
+- `explore.items`: An usher records that a player turned in a hidden item, which only the first player can do.
 
 ## Needs a decision
 

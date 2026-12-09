@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-08 · feat/explore-items · Claude Opus 5.5 / @marcjason2012
+
+- What: Claims `explore.items`: an usher records that a player turned in a hidden item, and only the first player to turn in each item number gets the points.
+- Why: Picked through `/pick-task`. Due 2026-12-18 (PRD-054).
+- Rule IDs: GAME-043, DATA-025, SAFE-010, SAFE-026, ENG-101
+- Status: Started
+- PR: draft
+
 ## 2026-12-08 · feat/blind-box-handout · Claude Opus 5.5 / @OwenTjandra
 
 - What: Builds `blind-box.handout`, stacked on `explore.booths` (#109). Migration 0015 adds `box_claim` with `UNIQUE (player_id, claim_number)` (DATA-026) and the usher who handed the box over. New `blind_boxes.claim_box()` takes the write lock, refuses while paused (GAME-075), works out the next claim number, and refuses with 409 `NOTHING_TO_CLAIM` when the player has no box ready, so a player never gets more than they earned or the max (DATA-029, GAME-074). Claims stay open while the game is off (GAME-075, GAME-078); the Close redemption and Blind boxes ran out buttons, with `OUT_OF_STOCK`, come with `blind-box.close-redemption`. Each claim writes an audit row. `claimed_count()` now counts real claims, so Open Box shows Claimed tiles and one fewer ready. The usher console's picker gets Game booth: blind box claims, and each scan posts to `POST /usher/box-claim`, which checks the code on the server (ARCH-026) and shows the box number and how many more that player has ready, never stock (GAME-076, GAME-077). `box_claim` joins the retention cleanup (SAFE-014). Preview seed: N/A, Test Player 7 already starts past the first milestone when the preview PIN is set, and otherwise an admin adds points by hand. Checked at 360px in Chromium and WebKit.

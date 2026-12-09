@@ -64,6 +64,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
+| `explore.items` Ushers record a turned-in hidden item, first player only | feat/explore-items | draft | 2026-12-08 | Claude Opus 5.5 / @marcjason2012 |
 
 ### Planned
 
