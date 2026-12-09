@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-09 · feat/checkin-hall · Claude Opus 5.5 / @marcjason2012
 
-- What: Claims `checkin.hall`: an admin makes a hall check-in link for a session with a close time, the hall page shows a rotating check-in code and a countdown, and players who scan it check in, earliest first for the most points.
-- Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054). Needs Jonathan first: the route that makes the link is not yet in `06-api-and-screens.md`, and the close time needs a new session column (DEC-070, GAME-024, AI-050).
-- Rule IDs: GAME-020, GAME-024, GAME-025, GAME-028, DEC-070, ENG-101
-- Status: Started
+- What: Building `checkin.hall`. Done so far (part A): `checkins.check_in()` checks the scanned hall code (kind `S`, ARCH-020 to ARCH-022), that the game is on (GAME-102) and check-in is open by `checkin_status()` (GAME-021, GAME-027), then saves the check-in with the next scan order under the write lock, so save order is scan order (GAME-025, DATA-022), and pays the tier from `checkin.tier_size` and `checkin.tier_points` through the one points service (GAME-022, AI-013, AI-041). A second scan gets 409 `ALREADY_DONE` (GAME-023), and an old photo of the code gets 410 `CODE_EXPIRED` (GAME-020). `POST /scan` sends session codes to check-in and My Code scans to connections as before. Players see a green Checked in message with their points, and Quests counts their check-ins. Scanning while check-in is not open is refused with 409 `CHECKIN_CLOSED`, which is not in `06` yet and is proposed to Jonathan on #113. Still to come (part B, after Jonathan answers the proposal on #113): the hall link route, the `checkin_closes_at` column, and the hall page. Checked at 360px in Chromium and WebKit.
+- Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054). Needs Jonathan first for part B: the route that makes the link is not yet in `06-api-and-screens.md`, and the close time needs a new session column (DEC-070, GAME-024, AI-050).
+- Rule IDs: GAME-020, GAME-021, GAME-022, GAME-023, GAME-024, GAME-025, GAME-027, GAME-028, GAME-102, DATA-022, DEC-070, ARCH-020, ARCH-022, ARCH-026, AI-013, AI-041, AI-042, AI-044, ENG-101
+- Status: In progress
 - PR: #113
 
 ## 2026-12-09 · feat/blind-box-close-redemption · Claude Opus 5.5 / @OwenTjandra
