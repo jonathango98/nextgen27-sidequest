@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from app.auth.current import CurrentPlayer, get_current_player
 from app.db import get_db
 from app.rendering import templates
-from app.services import booths, journal, points
+from app.services import booths, checkins, journal, points
 
 router = APIRouter()
 
@@ -36,11 +36,12 @@ def quest_list(cfg: dict, done: dict[str, int] | None = None) -> list[dict]:
             "progress": "0 friends",
             "points": pts["connect_other_church"],
         },
-        # GAME-022: the first check-in tier, for coming early. Counted once check-in pays points.
+        # GAME-022: the first check-in tier, for coming early.
         {
             "title": "Session check-in",
             "how": "Come early",
-            "progress": "0 done",
+            # GAME-023: one check-in per session.
+            "progress": f"{done.get(checkins.REASON, 0)} done",
             "points": cfg["checkin"]["tier_points"][0],
         },
         # GAME-030: one paid note per session.
