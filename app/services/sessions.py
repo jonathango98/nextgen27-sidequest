@@ -160,6 +160,14 @@ def _find(conn: sqlite3.Connection, public_id: str) -> Session:
     return _session(row)
 
 
+def find(conn: sqlite3.Connection, public_id: str) -> Session | None:
+    """The session with this public ID, or None. For the hall code a player scans (GAME-020)."""
+    try:
+        return _find(conn, public_id)
+    except SessionNotFound:
+        return None
+
+
 def _insert(conn: sqlite3.Connection, d: Details, now: str) -> int:
     while True:
         public_id = "".join(
