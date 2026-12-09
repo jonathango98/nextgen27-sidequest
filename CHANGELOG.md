@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-08 · feat/blind-box-handout · Claude Opus 5.5 / @OwenTjandra
+
+- What: Builds `blind-box.handout`, stacked on `explore.booths` (#109). Migration 0015 adds `box_claim` with `UNIQUE (player_id, claim_number)` (DATA-026) and the usher who handed the box over. New `blind_boxes.claim_box()` takes the write lock, refuses while paused (GAME-075), works out the next claim number, and refuses with 409 `NOTHING_TO_CLAIM` when the player has no box ready, so a player never gets more than they earned or the max (DATA-029, GAME-074). Claims stay open while the game is off (GAME-075, GAME-078); the Close redemption and Blind boxes ran out buttons, with `OUT_OF_STOCK`, come with `blind-box.close-redemption`. Each claim writes an audit row. `claimed_count()` now counts real claims, so Open Box shows Claimed tiles and one fewer ready. The usher console's picker gets Game booth: blind box claims, and each scan posts to `POST /usher/box-claim`, which checks the code on the server (ARCH-026) and shows the box number and how many more that player has ready, never stock (GAME-076, GAME-077). `box_claim` joins the retention cleanup (SAFE-014). Preview seed: N/A, Test Player 7 already starts past the first milestone when the preview PIN is set, and otherwise an admin adds points by hand. Checked at 360px in Chromium and WebKit.
+- Why: Picked through `/pick-task`. Due 2026-12-18 (PRD-054). Unlocks `blind-box.close-redemption`.
+- Rule IDs: GAME-073, GAME-074, GAME-075, GAME-076, GAME-077, GAME-102, GAME-112, DATA-026, DATA-029, ARCH-026, ARCH-050, SAFE-014, AI-013, AI-042, AI-044, ENG-108
+- Status: Done
+- PR: #110
+
 ## 2026-12-01 · feat/checkin-window · Claude Opus 5.5 / @marcjason2012
 
 - What: Builds `checkin.window`. Check-in status is worked out from stored times on each request, so nothing runs at the moment it changes: a session with a start time is open from `checkin_open_minutes` before `starts_at` until `starts_at`. A session with no start time is open once an admin presses Open check-in (`POST /admin/sessions/{id}/open-checkin`). `POST /admin/sessions/{id}/close-checkin` closes it any time, even before it opens, and asks first. Closed check-in never opens again, so the first-come order stays clean for `checkin.hall` (GAME-025). Presses that change nothing say so and write nothing. Each real press writes a `checkin_open` or `checkin_close` audit row. The Sessions page shows the status on each card, its button on its own row, and a warning when check-in is open but the game is paused or off (OPS-006). Both routes are already in 06. No schema change: the columns came with migration 0007. Preview seed: N/A, previews already have Example Session 2 with no start time, and the hand test adds Example Session 1. Tests: 17 service tests, 14 route tests, and a browser test at 360px in Chromium and WebKit, no console errors.

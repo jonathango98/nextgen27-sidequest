@@ -1,0 +1,4 @@
+{# GAME-073: the usher hands over the box once they see this. SAFE-028: first name, initial, church only.
+   GAME-077: "ready" is this player's own boxes still to collect, never a "boxes left" stock count. #}
+<p class="card booth-saved" role="status">Handed over! {{ picked.first_name }} {{ picked.last_initial }}. got blind box {{ claim.number }}.{% if claim.ready %} {{ claim.ready }} more ready, scan again for the next one.{% endif %}</p>
+{% include "staff/partials/player_card.html" %}

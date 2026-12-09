@@ -170,3 +170,26 @@ def test_game_030_quests_count_paid_journal_notes(client):
     finally:
         conn.close()
     assert _quest_progress(client.get("/quests").text, "Journal") == "2 done"
+
+
+def test_game_074_open_box_shows_one_fewer_after_a_claim(client):
+    # blind-box.handout: an usher's claim shows as Claimed, and one fewer is ready (GAME-073).
+    _as(client, 2 * STEP)
+    assert '<p class="page-sub">2 ready</p>' in client.get("/box").text
+    conn = connect(client.app.state.db_path)
+    try:
+        usher = conn.execute(
+            "INSERT INTO staff_account (username, password_hash, role)"
+            " VALUES ('test-usher-1', 'not-a-real-hash', 'usher')"
+        ).lastrowid
+        conn.execute(
+            "INSERT INTO box_claim (player_id, claim_number, recorded_by)"
+            " VALUES ((SELECT id FROM player WHERE public_id = ?), 1, ?)",
+            (PUBLIC_ID, usher),
+        )
+    finally:
+        conn.close()
+    html = client.get("/box").text
+    assert '<p class="page-sub">1 ready</p>' in html
+    assert page_text(html).count("Claimed") == 1
+    assert page_text(html).count("Ready") == 1

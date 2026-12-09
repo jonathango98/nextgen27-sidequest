@@ -108,6 +108,10 @@ def filled(conn):
         " VALUES (1, ?, '2027-03-06T12:00:00Z', ?)",
         (players[0], usher),
     )
+    conn.execute(
+        "INSERT INTO box_claim (player_id, claim_number, recorded_by) VALUES (?, 1, ?)",
+        (players[0], usher),
+    )
     record(
         conn,
         actor_type="admin",
@@ -181,6 +185,7 @@ def test_safe_014_cleanup_deletes_player_data_on_the_date(filled, cfg):
         "connection": 1,
         "booth_visit": 1,
         "hidden_item": 1,
+        "box_claim": 1,
         "point_ledger": 1,
         "takeaway": 1,
         "check_in": 1,
@@ -196,6 +201,7 @@ def test_safe_014_cleanup_deletes_player_data_on_the_date(filled, cfg):
         "check_in",
         "booth_visit",
         "hidden_item",
+        "box_claim",
     ):
         assert _count(filled, table) == 0
     assert _count(filled, "church") == 2  # kept: not personal data
