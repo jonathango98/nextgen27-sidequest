@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054). Needs Jonathan first: the route that makes the link is not yet in `06-api-and-screens.md`, and the close time needs a new session column (DEC-070, GAME-024, AI-050).
 - Rule IDs: GAME-020, GAME-024, GAME-025, GAME-028, DEC-070, ENG-101
 - Status: Started
-- PR: draft
+- PR: #113
 
 ## 2026-12-09 · feat/blind-box-close-redemption · Claude Opus 5.5 / @OwenTjandra
 
