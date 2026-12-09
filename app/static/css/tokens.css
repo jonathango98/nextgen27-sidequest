@@ -164,6 +164,11 @@
   --screen-scale-name: 1.1;
   --screen-scale-rank: 1.1;
   --screen-scale-score: 1.4;
+  --screen-scale-quote: 1.3; /* takeaway text on the wall (SAFE-018) */
+  --screen-scale-stat: 3.2; /* recap numbers (WRAP-020) */
+  --screen-scale-verse: 1.8; /* the recap's most collected verse */
+  --screen-quote-lines: 7; /* a long takeaway stops here with an ellipsis, so it fits 1080p */
+  --screen-stat-gap: 56;
   /* Staff pages (GAME-110, GAME-112): the game panel, tiles, and the main screen sheet */
   --color-panel-muted: #ededed; /* paused game panel and chips: black text stays 16:1 */
   --color-scrim: rgba(0, 0, 0, 0.45);

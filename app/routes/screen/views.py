@@ -2,8 +2,8 @@
 GET /screen and the view partials in 06-api-and-screens.md only (API-001).
 
 No login: every page needs the screen key (ARCH-037). The players and churches views show the
-leaderboards (GAME-086, GAME-081). The others say coming soon until their own pieces fill them in:
-`recap.screen` and `photobooth.screen`.
+leaderboards (GAME-086, GAME-081), takeaways one approved shared note (SAFE-018), and the recap
+totals with no names (WRAP-020, WRAP-022). Photobooth says coming soon until `photobooth.screen`.
 """
 
 import sqlite3
@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from app.auth.screen_key import PARAM, require_screen_key
 from app.db import get_db
 from app.rendering import templates
-from app.services import leaderboards, main_screen
+from app.services import journal, leaderboards, main_screen, recap
 
 VIEW = "screen/partials/view.html"
 # ARCH-037: never send the link, key and all, to another site, and stay out of search results.
@@ -40,8 +40,9 @@ def _render(
         "view": shown,
         # UI-040: while the game is off, keep asking for the first view, so the screen comes back
         # on its own when the game starts again.
+        # The recap link is not in the turns, so it goes on to the first view too.
         "next": main_screen.VIEWS[0]
-        if shown in main_screen.OFF_VIEWS
+        if shown in main_screen.OFF_VIEWS or view not in main_screen.VIEWS
         else main_screen.next_view(view),
         "key": key,
         "param": PARAM,
@@ -54,6 +55,10 @@ def _render(
         context["players"] = leaderboards.top_players(conn, config["leaderboard"])
     elif shown == "churches":
         context["churches"] = leaderboards.top_churches(conn, config["leaderboard"])
+    elif shown == "takeaways":
+        context["takeaway"] = journal.random_approved(conn)  # SAFE-018
+    elif shown == "recap":
+        context["recap"] = recap.totals(conn)  # WRAP-020
     return templates.TemplateResponse(request, name, context, headers=HEADERS)
 
 
@@ -71,3 +76,13 @@ def _view_route(view: str):
 
 for _view in main_screen.VIEWS:
     router.add_api_route(f"/screen/{_view}", _view_route(_view), methods=["GET"])
+
+
+@router.get(f"/screen/{main_screen.RECAP}")
+def recap_screen(request: Request, key: Key, conn: Db):
+    """WRAP-020: the recap link from 06, so the AV team can check it before Sunday.
+
+    Opened as a link, never by the turns, so it is a whole page. While the game is off it shows
+    what an admin picked, like every view (UI-044).
+    """
+    return _render(request, conn, key, main_screen.RECAP, "screen/screen.html")

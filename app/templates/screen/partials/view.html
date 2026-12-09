@@ -1,7 +1,8 @@
 {# UI-040, API-031: one main screen view. Every rotate_seconds it asks for the next view and swaps
    itself out. If that fails, it stays up and asks again at the next turn.
-   Players and churches show the leaderboards (GAME-086, GAME-081). Coming soon until: takeaways
-   and recap (recap.screen), photobooth (photobooth.screen, SAFE-038). #}
+   Players and churches show the leaderboards (GAME-086, GAME-081). Takeaways shows one approved
+   shared note (SAFE-018), and recap the totals with no names (WRAP-020, WRAP-022). Coming soon
+   until: photobooth (photobooth.screen, SAFE-038). #}
 {% set titles = {
   "players": "player leaderboard.",
   "churches": "church leaderboard.",
@@ -10,7 +11,7 @@
   "offline": "Side Quest is offline.",
   "recap": "conference recap.",
 } %}
-{% set board = view == "players" or view == "churches" %}
+{% set board = view in ["players", "churches", "takeaways", "recap"] %}
 <main id="screen-view" class="screen-view{% if board %} screen-view-board{% endif %}" data-view="{{ view }}"
       hx-get="/screen/{{ next }}?{{ param }}={{ key | urlencode }}"
       hx-trigger="every {{ rotate_seconds }}s" hx-swap="outerHTML">
@@ -19,6 +20,27 @@
     <div class="screen-side">
       <h1 class="screen-title">{{ titles[view] }}</h1>
     </div>
+    {% if view == "takeaways" %}
+      {% if takeaway %}
+        <figure class="screen-takeaway">
+          <blockquote class="screen-quote">{{ takeaway.text }}</blockquote>
+          {# SAFE-018: first name and church, or Anonymous. An anonymous note carries neither. #}
+          <figcaption class="screen-by">
+            {% if takeaway.first_name %}{{ takeaway.first_name }} · {{ takeaway.church }}{% else %}Anonymous{% endif %}
+          </figcaption>
+        </figure>
+      {% else %}
+        <p class="screen-note screen-board-empty">No takeaways yet</p>
+      {% endif %}
+    {% elif view == "recap" %}
+      {# WRAP-022: totals only, never a name. #}
+      <dl class="screen-recap">
+        <div class="screen-stat"><dt>connections made</dt><dd>{{ recap.connections }}</dd></div>
+        <div class="screen-stat"><dt>churches connected</dt><dd>{{ recap.church_pairs }}</dd></div>
+        <div class="screen-stat"><dt>takeaways shared</dt><dd>{{ recap.takeaways_shared }}</dd></div>
+        <div class="screen-stat screen-stat-verse"><dt>most collected verse</dt><dd>{{ recap.top_verse or "None yet" }}</dd></div>
+      </dl>
+    {% else %}
     {% set rows = players if view == "players" else churches %}
     {% if rows %}
       <ol class="screen-board">
@@ -40,6 +62,7 @@
       </ol>
     {% else %}
       <p class="screen-note screen-board-empty">No points yet</p>
+    {% endif %}
     {% endif %}
   {% else %}
     <h1 class="screen-title">{{ titles[view] }}</h1>
