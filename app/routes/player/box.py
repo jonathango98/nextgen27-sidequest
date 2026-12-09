@@ -46,5 +46,7 @@ def open_box(request: Request, player: Player, conn: Db):
         "boxes": box_tiles(earned, claimed, cfg),
         # GAME-074: earned minus claimed, never below 0. GAME-077: never a "boxes left" count.
         "ready": blind_boxes.claimable(earned, claimed),
+        # GAME-076, GAME-078: ran out, or collecting closed for the event.
+        "redemption": blind_boxes.redemption(conn),
     }
     return templates.TemplateResponse(request, "player/box.html", context)

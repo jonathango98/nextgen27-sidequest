@@ -9,9 +9,22 @@
   <div class="page-heading">
     {# DEC-062: Claim box, since boxes unlock at point milestones and points are never spent. #}
     <h1>claim box.</h1>
-    {# GAME-074: boxes this player can claim now. GAME-077: never a "boxes left" count. #}
-    <p class="page-sub">{{ ready }} ready</p>
+    {# GAME-076: an admin marked the boxes ran out. GAME-078: collecting closed for the event.
+       Either way there are no tiles and no count, only the reason in words (GAME-077). #}
+    {% set out = redemption is defined and redemption.out %}
+    {% set closed = redemption is defined and redemption.closed %}
+    {% if out %}
+      <p class="page-sub" data-box-note>The blind boxes ran out</p>
+    {% elif closed %}
+      <p class="page-sub" data-box-note>Blind box collecting has closed</p>
+    {% else %}
+      {# GAME-074: boxes this player can claim now. GAME-077: never a "boxes left" count. #}
+      <p class="page-sub">{{ ready }} ready</p>
+    {% endif %}
   </div>
+  {% if out or closed %}
+  <p class="card">{% if out %}They were first come, first served. Thanks for playing!{% else %}Collecting ended when the Sunday service started. Thanks for playing!{% endif %}</p>
+  {% else %}
   {# UI-051: a ready box says Ready in words, not only in Pear. A box already handed over says Claimed. #}
   <ol class="box-row">
     {% for box in boxes %}
@@ -31,4 +44,5 @@
     </ol>
   </section>
   <a class="button button-box" href="/code">My Code</a>
+  {% endif %}
 {% endblock %}

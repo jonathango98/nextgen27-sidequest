@@ -1,0 +1,27 @@
+{# GAME-076, GAME-078, GAME-110: the admin's blind box switches. HTMX swaps this panel in place.
+   GAME-077: the server never counts stock, so there is no "boxes left" number here. #}
+<section id="blind-boxes" class="card stack" aria-labelledby="blind-boxes-title">
+  <h2 id="blind-boxes-title">Blind boxes</h2>
+  {% if error_code %}{% include "partials/error.html" %}{% endif %}
+  {% if redemption.out %}
+    <p data-box-status>Marked ran out. Players see that the blind boxes are gone, and claims are refused.</p>
+  {% else %}
+    <p data-box-status>In stock. Ushers can hand out the boxes players have earned.</p>
+  {% endif %}
+  {# DEC-078: one form per button, so it works without JavaScript too (API-007). #}
+  <form method="post" action="/admin/blind-box/out" hx-post="/admin/blind-box/out" hx-target="#blind-boxes" hx-swap="outerHTML"{% if not redemption.out %} hx-confirm="Mark the blind boxes as ran out? Players will see it, and claims stop until Back in stock."{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="out" value="{{ '0' if redemption.out else '1' }}">
+    <button class="button button-secondary" type="submit">{{ "Back in stock" if redemption.out else "Blind boxes ran out" }}</button>
+  </form>
+  {% if redemption.closed %}
+    {# GAME-078: closed for the rest of the event. There is no reopen. #}
+    <p data-redemption-closed>Collecting closed {{ closed_when }}. Unclaimed boxes are lost.</p>
+  {% else %}
+    <p class="hint">On Sunday the game is off, but players can still collect boxes. Close it when the service starts.</p>
+    <form method="post" action="/admin/redemption/close" hx-post="/admin/redemption/close" hx-target="#blind-boxes" hx-swap="outerHTML" hx-confirm="Close blind box collecting for the rest of the event? Unclaimed boxes are lost, and this can't be undone.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="button button-secondary" type="submit">Close redemption</button>
+    </form>
+  {% endif %}
+</section>

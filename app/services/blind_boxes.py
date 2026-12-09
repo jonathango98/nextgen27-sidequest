@@ -1,5 +1,6 @@
 """Blind box math, worked out from score every time (GAME-070, GAME-071, GAME-074, DATA-031),
-and the claim an usher saves when they hand over a box (GAME-073, DATA-026, DATA-029).
+the claim an usher saves when they hand over a box (GAME-073, DATA-026, DATA-029), and the
+admin's Close redemption and Blind boxes ran out buttons (GAME-076, GAME-078, DEC-078).
 
 Earned boxes are never stored. Every number comes from the `blind_box` section of
 game-config.yaml (AI-013, ENG-031), passed in as `cfg`. Stock is never counted (GAME-076).
@@ -45,6 +46,9 @@ def claimed_count(conn: sqlite3.Connection, public_id: str) -> int:
 NOTHING_TO_CLAIM = (409, "NOTHING_TO_CLAIM", "Keep playing to unlock your next box.")
 PLAYER_NOT_FOUND = (404, "NOT_FOUND", "We couldn't find that.")
 JUST_CLAIMED = (409, "ALREADY_DONE", "That box was just handed over. Scan again.")
+# GAME-078, API-020: after Close redemption the off-game exception ends, so claims get GAME_OFF.
+CLOSED = (423, "GAME_OFF", "Blind box collecting has closed.")
+OUT_OF_STOCK = (409, "OUT_OF_STOCK", "All the blind boxes are gone.")  # GAME-076
 
 
 class ClaimRefused(Exception):
@@ -63,11 +67,105 @@ class Claim:
     )
 
 
+@dataclass(frozen=True)
+class Redemption:
+    """The admin's two blind box switches (GAME-076, GAME-078). Never a stock count (GAME-077)."""
+
+    closed_at: str | None  # UTC, set once when an admin closes redemption on Sunday
+    out: bool  # an admin marked the blind boxes ran out
+
+    @property
+    def closed(self) -> bool:
+        return self.closed_at is not None
+
+
+def redemption(conn: sqlite3.Connection) -> Redemption:
+    # ARCH-042: read on every call, never cached, so a press applies to the next request.
+    row = conn.execute(
+        "SELECT redemption_closed_at, blind_boxes_out FROM game_state WHERE id = 1"
+    ).fetchone()
+    return Redemption(
+        closed_at=row["redemption_closed_at"], out=bool(row["blind_boxes_out"])
+    )
+
+
 def _check_open(conn: sqlite3.Connection) -> None:
     # GAME-075: the booth closes during sessions, so a pause refuses claims. While the game
     # is off on Sunday, claims stay open until redemption closes (GAME-078, API-020).
     if current_state(conn) == "paused":
         raise GameNotOn("PAUSED")
+    status = redemption(conn)
+    # GAME-078: once closed it stays closed for the event, even if the game is started again,
+    # because unclaimed boxes are lost when redemption closes.
+    if status.closed:
+        raise ClaimRefused(*CLOSED)
+    if status.out:
+        raise ClaimRefused(*OUT_OF_STOCK)  # DATA-029, GAME-076
+
+
+def _admin_write(
+    conn: sqlite3.Connection, admin_id: int, action: str, sql: str, params
+):
+    # ARCH-050: the switch and its audit row save together, or neither does (ARCH-040).
+    audit.record(
+        conn,
+        actor_type="admin",
+        actor_id=admin_id,
+        action=action,
+        target_type="game_state",
+        target_id=1,
+    )
+    conn.execute(sql, params)
+
+
+def close_redemption(conn: sqlite3.Connection, admin_id: int) -> bool:
+    """An admin closes blind box collecting when the Sunday service starts (GAME-078, GAME-110).
+
+    One-way: there is no reopen, so unclaimed boxes are lost. Returns whether it changed.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if redemption(conn).closed:
+            conn.execute("ROLLBACK")
+            return False
+        _admin_write(
+            conn,
+            admin_id,
+            "redemption_close",
+            "UPDATE game_state SET redemption_closed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),"
+            " updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = 1",
+            (admin_id,),
+        )
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return True
+
+
+def set_out(conn: sqlite3.Connection, out: bool, admin_id: int) -> bool:
+    """An admin presses Blind boxes ran out, or Back in stock (GAME-076, GAME-110, DEC-078).
+
+    Returns whether it changed. Pressing the state it is already in writes nothing.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if redemption(conn).out == out:
+            conn.execute("ROLLBACK")
+            return False
+        _admin_write(
+            conn,
+            admin_id,
+            "blind_boxes_out" if out else "blind_boxes_back",
+            "UPDATE game_state SET blind_boxes_out = ?, updated_by = ?,"
+            " updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = 1",
+            (int(out), admin_id),
+        )
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return True
 
 
 def claim_box(

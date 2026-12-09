@@ -1,6 +1,7 @@
 """Usher and admin consoles (ARCH-035, GAME-112), the admin's game switch (GAME-101, GAME-110),
 and the admin's main screen panel (ARCH-037, UI-044).
-GET /usher, GET /admin, POST /admin/game-state, and POST /admin/screen-off-view only (API-001). The usher console has the
+GET /usher, GET /admin, POST /admin/game-state, POST /admin/screen-off-view, POST /admin/blind-box/out,
+and POST /admin/redemption/close only (API-001). The usher console has the
 scanner and the booth picker, where the usher picks a booth (GAME-041) or blind box claims at the
 game booth (GAME-073), and hidden item turn-ins (GAME-043). The other tools come with their own pieces.
 """
@@ -17,10 +18,12 @@ from app.auth.staff import CurrentStaff, require_role
 from app.db import get_db
 from app.forms import read_form
 from app.rendering import templates
-from app.services import booths, game_state, journal, main_screen
+from app.services import blind_boxes, booths, game_state, journal, main_screen, sessions
 
 PANEL = "staff/partials/game_state.html"
 SCREEN_PANEL = "staff/partials/main_screen.html"
+BOX_PANEL = "staff/partials/blind_boxes.html"
+BAD_OUT = "Please pick Blind boxes ran out or Back in stock."
 BAD_STATE = "Please pick Start, Pause, or Off."
 BAD_OFF_VIEW = "Please pick Message or Recap."
 # The picker's value for blind box claims at the game booth (GAME-073). Booth ids are numbers.
@@ -57,6 +60,15 @@ def _console(
         context["off_view"] = main_screen.off_view(conn)
         # SAFE-007: the Review tile shows how many shared notes are waiting.
         context["waiting"] = journal.review_counts(conn)["pending"]
+        # GAME-076, GAME-078: the blind box switches, never a stock count (GAME-077).
+        status = blind_boxes.redemption(conn)
+        context["redemption"] = status
+        if status.closed:
+            timezone = request.app.state.config["game"]["timezone"]
+            local = sessions.to_local(status.closed_at, timezone)  # GAME-105
+            context["closed_when"] = (
+                f"{local:%a %b} {local.day}, {local.hour % 12 or 12}:{local:%M %p}"
+            )
     if extra:
         context |= extra
     if error:
@@ -117,3 +129,26 @@ def set_screen_off_view(request: Request, staff: Admin, conn: Db, form: Form):
     if request.headers.get("HX-Request"):
         return _console(request, staff, "admin", conn, panel=SCREEN_PANEL)
     return RedirectResponse("/admin", status_code=303)
+
+
+def _box_panel_done(request: Request, staff: CurrentStaff, conn: sqlite3.Connection):
+    if request.headers.get("HX-Request"):
+        return _console(request, staff, "admin", conn, panel=BOX_PANEL)
+    return RedirectResponse("/admin", status_code=303)
+
+
+@router.post("/admin/blind-box/out", dependencies=[Depends(csrf.require_csrf)])
+def set_blind_boxes_out(request: Request, staff: Admin, conn: Db, form: Form):
+    # GAME-076, DEC-078: Blind boxes ran out, or Back in stock. Each press is audited.
+    out = form.get("out", "")
+    if out not in ("1", "0"):
+        return _console(request, staff, "admin", conn, BAD_OUT, BOX_PANEL)
+    blind_boxes.set_out(conn, out == "1", staff.id)
+    return _box_panel_done(request, staff, conn)
+
+
+@router.post("/admin/redemption/close", dependencies=[Depends(csrf.require_csrf)])
+def close_redemption(request: Request, staff: Admin, conn: Db):
+    # GAME-078: one-way. The button asks first, because unclaimed boxes are lost.
+    blind_boxes.close_redemption(conn, staff.id)
+    return _box_panel_done(request, staff, conn)
