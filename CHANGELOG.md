@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Picked through `/pick-task`. Due 2026-12-18 (PRD-054). Unlocks `explore.booth-answers` and `explore.items`.
 - Rule IDs: GAME-110, DATA-024, DATA-025, SAFE-010, GAME-041
 - Status: Started
-- PR: draft
+- PR: #109
 
 ## 2026-12-08 · feat/admin-award-revoke · Claude Opus 5.5 / @jonathango98
 
