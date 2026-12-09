@@ -68,7 +68,7 @@ def test_game_074_never_below_zero():
 
 
 def test_game_074_nothing_claimed_before_handout(tmp_path):
-    # The BoxClaim table comes with blind-box.handout (DATA-026). Until then, nobody has claimed.
+    # A player no usher has handed a box to has claimed none (DATA-026).
     conn = connect(tmp_path / "side-quest.db")
     migrate(conn)
     assert claimed_count(conn, "testpid01") == 0

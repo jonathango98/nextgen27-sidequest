@@ -1,6 +1,6 @@
 """Usher tools: find a player by name or by scanning My Code (GAME-112, GAME-113, DEC-065), and
-record a booth visit by scanning My Code (GAME-041).
-GET /usher/players, POST /usher/scan, and POST /usher/booth only (API-001).
+record a booth visit (GAME-041) or a blind box handed over (GAME-073) by scanning My Code.
+GET /usher/players, POST /usher/scan, POST /usher/booth, and POST /usher/box-claim only (API-001).
 """
 
 import sqlite3
@@ -14,7 +14,7 @@ from app.auth.staff import CurrentStaff, require_role
 from app.db import get_db
 from app.forms import read_form
 from app.rendering import templates
-from app.services import booths, players
+from app.services import blind_boxes, booths, players
 from app.services.game_state import GAME_NOT_ON_MESSAGES, GameNotOn
 
 # These pages show player names, so a shared phone's browser must not keep a copy.
@@ -118,5 +118,35 @@ def booth_visit(request: Request, staff: Usher, conn: Db, form: Form, now: Now):
         request,
         "staff/partials/booth_visit.html",
         {"visit": visit, "picked": players.find(conn, public_id)},
+        headers=NO_STORE,
+    )
+
+
+@router.post("/usher/box-claim", dependencies=[Depends(csrf.require_csrf)])
+def box_claim(request: Request, staff: Usher, conn: Db, form: Form, now: Now):
+    # GAME-073: the usher hands over one sealed blind box per scan. API-002: only the fragment.
+    config = request.app.state.config
+    try:
+        # ARCH-026: the server checks the code, never trusting the phone that scanned it.
+        public_id = players.public_id_from_scan(
+            form.get("payload", ""), now, config["qr"]
+        )
+        claim = blind_boxes.claim_box(
+            conn,
+            public_id=public_id,
+            staff_id=staff.id,
+            staff_role=staff.role,
+            cfg=config["blind_box"],
+        )
+    except (players.ScanRefused, blind_boxes.ClaimRefused) as refused:
+        return _refused(request, refused.status, refused.code, refused.message)
+    except GameNotOn as paused:
+        # GAME-075, API-020: the booth closes during sessions.
+        code = paused.error_code
+        return _refused(request, 423, code, GAME_NOT_ON_MESSAGES[code])
+    return templates.TemplateResponse(
+        request,
+        "staff/partials/box_claim.html",
+        {"claim": claim, "picked": players.find(conn, public_id)},
         headers=NO_STORE,
     )

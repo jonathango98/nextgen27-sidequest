@@ -1,7 +1,8 @@
 """Usher and admin consoles (ARCH-035, GAME-112), the admin's game switch (GAME-101, GAME-110),
 and the admin's main screen panel (ARCH-037, UI-044).
 GET /usher, GET /admin, POST /admin/game-state, and POST /admin/screen-off-view only (API-001). The usher console has the
-scanner and the booth picker (GAME-041). The other tools come with their own pieces.
+scanner and the booth picker, where the usher picks a booth (GAME-041) or blind box claims at the
+game booth (GAME-073). The other tools come with their own pieces.
 """
 
 import sqlite3
@@ -22,6 +23,8 @@ PANEL = "staff/partials/game_state.html"
 SCREEN_PANEL = "staff/partials/main_screen.html"
 BAD_STATE = "Please pick Start, Pause, or Off."
 BAD_OFF_VIEW = "Please pick Message or Recap."
+# The picker's value for blind box claims at the game booth (GAME-073). Booth ids are numbers.
+BOX_CLAIMS = "box"
 
 router = APIRouter()
 Usher = Annotated[CurrentStaff, Depends(require_role("usher"))]
@@ -70,11 +73,16 @@ def _console(
 @router.get("/usher")
 def usher_console(request: Request, staff: Usher, conn: Db, booth: str = ""):
     # GAME-041: the usher picks their booth once, and it stays in the address, so a reload
-    # keeps it. Each scan then records a visit there. No booth: a scan only says who it is.
+    # keeps it. Each scan then records a visit there. GAME-073: "box" is the game booth, where
+    # each scan hands over a blind box. No booth: a scan only says who it is.
     picked = None
     if booth.isascii() and booth.isdecimal():
         picked = booths.find_booth(conn, int(booth))
-    extra = {"booths": booths.list_booths(conn), "booth": picked}
+    extra = {
+        "booths": booths.list_booths(conn),
+        "booth": picked,
+        "box_claims": booth == BOX_CLAIMS,
+    }
     return _console(request, staff, "usher", extra=extra)
 
 

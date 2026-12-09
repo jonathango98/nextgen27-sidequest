@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-08 · feat/blind-box-handout · Claude Opus 5.5 / @OwenTjandra
 
-- What: Claims `blind-box.handout`: an usher hands a player a blind box and the game remembers it, so the same box is never given twice. The game does not count how many boxes are left.
+- What: Builds `blind-box.handout`, stacked on `explore.booths` (#109). Migration 0015 adds `box_claim` with `UNIQUE (player_id, claim_number)` (DATA-026) and the usher who handed the box over. New `blind_boxes.claim_box()` takes the write lock, refuses while paused (GAME-075), works out the next claim number, and refuses with 409 `NOTHING_TO_CLAIM` when the player has no box ready, so a player never gets more than they earned or the max (DATA-029, GAME-074). Claims stay open while the game is off (GAME-075, GAME-078); the Close redemption and Blind boxes ran out buttons, with `OUT_OF_STOCK`, come with `blind-box.close-redemption`. Each claim writes an audit row. `claimed_count()` now counts real claims, so Open Box shows Claimed tiles and one fewer ready. The usher console's picker gets Game booth: blind box claims, and each scan posts to `POST /usher/box-claim`, which checks the code on the server (ARCH-026) and shows the box number and how many more that player has ready, never stock (GAME-076, GAME-077). `box_claim` joins the retention cleanup (SAFE-014). Preview seed: N/A, Test Player 7 already starts past the first milestone when the preview PIN is set, and otherwise an admin adds points by hand. Checked at 360px in Chromium and WebKit.
 - Why: Picked through `/pick-task`. Due 2026-12-18 (PRD-054). Unlocks `blind-box.close-redemption`.
-- Rule IDs: GAME-073, GAME-075, GAME-102, DATA-026, DATA-029, GAME-076
-- Status: Started
+- Rule IDs: GAME-073, GAME-074, GAME-075, GAME-076, GAME-077, GAME-102, GAME-112, DATA-026, DATA-029, ARCH-026, ARCH-050, SAFE-014, AI-013, AI-042, AI-044, ENG-108
+- Status: Done
 - PR: #110
 
 ## 2026-12-08 · feat/explore-booths · Claude Opus 5.5 / @OwenTjandra

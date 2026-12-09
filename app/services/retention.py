@@ -28,6 +28,7 @@ DELETE_TABLES = (
     "connection",
     "booth_visit",
     "hidden_item",
+    "box_claim",
     "point_ledger",
     "takeaway",
     "check_in",
