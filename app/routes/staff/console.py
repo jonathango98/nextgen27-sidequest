@@ -18,7 +18,16 @@ from app.auth.staff import CurrentStaff, require_role
 from app.db import get_db
 from app.forms import read_form
 from app.rendering import templates
-from app.services import blind_boxes, booths, game_state, journal, main_screen, sessions
+from app.services import (
+    audit,
+    blind_boxes,
+    booths,
+    connections,
+    game_state,
+    journal,
+    main_screen,
+    sessions,
+)
 
 PANEL = "staff/partials/game_state.html"
 SCREEN_PANEL = "staff/partials/main_screen.html"
@@ -26,6 +35,10 @@ BOX_PANEL = "staff/partials/blind_boxes.html"
 BAD_OUT = "Please pick Blind boxes ran out or Back in stock."
 BAD_STATE = "Please pick Start, Pause, or Off."
 BAD_OFF_VIEW = "Please pick Message or Recap."
+# UI-060: how many rows each dashboard list shows on a laptop. Not game numbers, like the log's page size.
+DASH_LOG_ROWS = 8
+DASH_NOTES = 3
+DASH_BUSY = 5
 # The picker's value for blind box claims at the game booth (GAME-073). Booth ids are numbers.
 BOX_CLAIMS = "box"
 
@@ -34,6 +47,26 @@ Usher = Annotated[CurrentStaff, Depends(require_role("usher"))]
 Admin = Annotated[CurrentStaff, Depends(require_role("admin"))]
 Db = Annotated[sqlite3.Connection, Depends(get_db)]
 Form = Annotated[dict[str, str], Depends(read_form)]
+
+
+def _clock(created_at: str, timezone: str) -> str:
+    local = sessions.to_local(created_at, timezone)  # GAME-105: venue time
+    return f"{local:%a} {local.hour % 12 or 12}:{local:%M %p}"
+
+
+def _dashboard(conn: sqlite3.Connection, timezone: str) -> dict:
+    """UI-060: what the laptop dashboard adds under the game panel. Phones get the same page without it."""
+    entries, _ = audit.recent(conn)
+    return {
+        # ARCH-050: the newest log entries, with names looked up like the Log page.
+        "recent": [
+            (e, _clock(e.created_at, timezone)) for e in entries[:DASH_LOG_ROWS]
+        ],
+        # SAFE-007: the oldest waiting notes first, so nothing waits forever.
+        "oldest_waiting": journal.review_queue(conn, "pending")[:DASH_NOTES],
+        # ARCH-062, OPS-006: a big count over few minutes is worth a look in person.
+        "busy": connections.most_connected(conn)[:DASH_BUSY],
+    }
 
 
 def _console(
@@ -69,6 +102,8 @@ def _console(
             context["closed_when"] = (
                 f"{local:%a %b} {local.day}, {local.hour % 12 or 12}:{local:%M %p}"
             )
+        if page == "admin" and not request.headers.get("HX-Request"):
+            context |= _dashboard(conn, request.app.state.config["game"]["timezone"])
     if extra:
         context |= extra
     if error:

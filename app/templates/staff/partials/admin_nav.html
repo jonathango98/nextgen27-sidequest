@@ -1,0 +1,42 @@
+{# UI-060: the admin menu down the left side on a laptop. It is `hidden` until the laptop stylesheet
+   (loaded only at ui.admin_desktop_min_px and up) shows it, so phones keep the top bar and tiles. #}
+{% set path = request.url.path %}
+{% macro item(href, label, here, count=none) %}
+  <li><a href="{{ href }}"{% if here %} aria-current="page"{% endif %}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ caller() }}</svg>{{ label }}{% if count %}<span class="admin-side-count">{{ count }}<span class="visually-hidden"> waiting</span></span>{% endif %}</a></li>
+{% endmacro %}
+<aside class="admin-side" hidden>
+  <p class="brand"><img src="{{ static_url('img/k-mark-white.webp') }}" alt="" height="22">Side Quest<span class="role-pill">Admin</span></p>
+  <nav aria-label="Admin pages">
+    <ul>
+      {% call item("/admin", "Dashboard", path == "/admin") %}<rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect>{% endcall %}
+      {# SAFE-007: the count shows on the dashboard only, so other pages run no extra query. #}
+      {% call item("/admin/review", "Review", path.startswith("/admin/review"), waiting) %}<path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>{% endcall %}
+      {% call item("/admin/sessions", "Sessions", path.startswith("/admin/sessions")) %}<rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path>{% endcall %}
+      {% call item("/admin/players", "Players", path.startswith("/admin/players")) %}<circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path>{% endcall %}
+      {% call item("/admin/audit", "Log", path in ["/admin/audit", "/admin/activity"]) %}<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path>{% endcall %}
+    </ul>
+    <ul>
+      {% call item("/admin/staff", "Staff", path.startswith("/admin/staff")) %}<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path>{% endcall %}
+      {% call item("/admin/churches", "Churches", path.startswith("/admin/churches")) %}<path d="M12 2v6M9 5h6"></path><path d="M5 22V12l7-4 7 4v10"></path><path d="M3 22h18"></path><path d="M10 22v-5h4v5"></path>{% endcall %}
+      {% call item("/admin/booths", "Booths", path.startswith("/admin/booths")) %}<path d="M3 9l1.5-5h15L21 9"></path><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"></path><path d="M5 13v8h14v-8"></path>{% endcall %}
+      {% call item("/admin/hidden-items", "Hidden items", path.startswith("/admin/hidden-items")) %}<circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.35-4.35"></path>{% endcall %}
+    </ul>
+  </nav>
+  <div class="admin-side-foot">
+    <p>{{ request.state.staff.username }}</p>
+    <ul>
+      {# ARCH-037: the same sheet the Main screen tile opens on the console. #}
+      {% call item("/admin#main-screen", "Main screen", false) %}<rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path>{% endcall %}
+      {# DEC-063: admins can open the usher console too. #}
+      {% call item("/usher", "Usher view", false) %}<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"></path>{% endcall %}
+      {% if csrf_token %}
+        <li>
+          <form method="post" action="/logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>Log out</button>
+          </form>
+        </li>
+      {% endif %}
+    </ul>
+  </div>
+</aside>

@@ -127,6 +127,51 @@
           <span class="tile-label">Main screen</span>
         </a>
       </nav>
+      {# UI-060: the laptop dashboard. Phones never see it: the laptop stylesheet shows it and hides the tiles. #}
+      <div class="dash" hidden>
+        {# ARCH-050: the newest log entries, like the top of the Log page. #}
+        <section class="card dash-log" aria-labelledby="dash-log-title">
+          <div class="dash-head"><h2 id="dash-log-title">log.</h2><a href="/admin/audit">Full log</a></div>
+          <ul class="dash-feed">
+            {% for entry, when in recent %}
+              <li data-entry="{{ entry.id }}">
+                <p><span class="chip">{{ entry.action }}</span> {{ entry.target }}</p>
+                <p class="hint">{{ when }} · {{ entry.who }}{% if entry.reason %} · {{ entry.reason }}{% endif %}</p>
+              </li>
+            {% else %}
+              <li class="hint">Nothing here yet.</li>
+            {% endfor %}
+          </ul>
+        </section>
+        {# SAFE-007: how many shared notes wait, and the oldest few. Approve and reject stay on Review. #}
+        <section class="card dash-review" aria-labelledby="dash-review-title">
+          <div class="dash-head"><h2 id="dash-review-title">review.</h2><a href="/admin/review">Open review</a></div>
+          <p class="dash-count"><strong>{{ waiting }}</strong> waiting</p>
+          {% if oldest_waiting %}
+            <ul class="dash-notes">
+              {% for note in oldest_waiting %}
+                <li data-note="{{ note.public_id }}"><span class="hint">{{ note.session_title }}</span>{{ note.text | truncate(140) }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </section>
+        {# ARCH-062, OPS-006: a big count over few minutes is worth a look in person. Never accuse in public. #}
+        <section class="card dash-busy" aria-labelledby="dash-busy-title">
+          <div class="dash-head"><h2 id="dash-busy-title">most connections.</h2><a href="/admin/activity">Activity</a></div>
+          {% if busy %}
+            <ul class="dash-bars">
+              {% for b in busy %}
+                <li data-busy>
+                  <span class="dash-bar-row"><span>{{ b.name }}</span><strong>{{ b.connections }} · {{ b.minutes }} min</strong></span>
+                  <span class="dash-bar" aria-hidden="true"><span style="width: {{ (100 * b.connections / busy[0].connections) | round | int }}%"></span></span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="hint">No connections yet.</p>
+          {% endif %}
+        </section>
+      </div>
       {% include "staff/partials/main_screen.html" %}
     {% endif %}
   </div>

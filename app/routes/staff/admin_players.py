@@ -71,7 +71,8 @@ def _page(
                     for entry in admin_players.history(conn, context["picked"].id)
                 ],
             }
-    elif query:
+    # UI-060: on a laptop the search list stays beside the picked player.
+    if query and not error:
         context["results"], context["more"] = admin_players.search(conn, query)
     if error:
         context |= {"error_code": error.code, "message": error.message}

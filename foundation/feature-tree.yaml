@@ -719,7 +719,7 @@ pieces:
       - On the PR preview, log in as Test Admin on a laptop with the window wide. You should see the menu on the left and the dashboard with the game panel, Review, the log, and Most connections.
       - Click each menu item. Each page should open with its current item marked, and Sessions, Staff, Churches, and Log should show tables.
       - Open Players, type a name, and pick a player. The search list should stay on the left with the player on the right.
-      - Press Pause on the dashboard. The panel should turn gray and a new log entry should show.
+      - Press Pause on the dashboard. The panel should turn gray. Reload the page, and the pause should be at the top of the log.
       - Make the window narrow, or open the same pages on a phone. They should look like before, with the gear menu and back links.
       - "Try to break it: log in as Test Usher on a laptop. The usher console should have no admin menu."
     needs: [admin.players, admin.audit-view, admin.setup, game-state.controls, journal.share-review]

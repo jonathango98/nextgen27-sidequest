@@ -22,11 +22,11 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-09 · feat/admin-desktop · Claude Opus 5.5 / @jonathango98
 
-- What: Starts `admin.desktop`: admin pages at laptop width get a left menu, and `/admin` becomes a dashboard (game panel, review waiting, recent log, most connections). Adds the piece to the feature tree. Phones stay as they are.
+- What: Builds `admin.desktop` (UI-060, DEC-086). On admin pages, `plain.html` adds a left menu (`staff/partials/admin_nav.html`, `hidden` by default) and `admin-desktop.css`, loaded only for a logged-in admin on an `/admin` page with `media="(min-width: ui.admin_desktop_min_px)"`, so phones, player pages, error pages, and the usher console are unchanged (UI-002, UI-004). `require_role()` stores the staff member on `request.state` for this. On a full GET `/admin`, the console adds the newest log entries (ARCH-050), the oldest waiting notes with the count (SAFE-007), and the most connections (ARCH-062) from existing services; HTMX swaps still return only their panel. At laptop width the tiles hide, the game panel runs across the top, and the blind box switches sit in the right column. Sessions, Staff, Churches, and Booths become aligned table rows (CSS subgrid on the existing cards), the Log one row per entry, Review a card grid, and Players keeps the search list beside the picked player (template change: results also render when a player is picked, links keep `q`). The Log and Activity pages now pass a CSRF token so the menu's Log out works. New tokens in `tokens.css`. Protected: the piece in `feature-tree.yaml`, UI-060 in 07 (1.12.0), DEC-086 in 13 (1.44.0), `ui.admin_desktop_min_px` in `game-config.yaml` (1.12.0). Preview seed: N/A, the existing seeds fill the dashboard (ENG-113). Tests: 8 route tests and 2 browser tests, full suite 1631 passed in Chromium and WebKit. Checked at 360, 1023, 1024, and 1440px with no console errors or sideways scroll.
 - Why: Jonathan asked for a clearer desktop admin with more information, like a dashboard, and approved the mock.
-- Rule IDs: UI-060, UI-002, UI-004, GAME-110, SAFE-007, ARCH-050, ARCH-062, ENG-080, ENG-101
-- Status: Started
-- PR: draft
+- Rule IDs: UI-060, UI-002, UI-003, UI-004, GAME-110, SAFE-007, ARCH-050, ARCH-062, ARCH-038, DEC-086, AI-013, AI-042, AI-044, ENG-080, ENG-087, ENG-101, ENG-108
+- Status: Done
+- PR: #115
 
 ## 2026-12-09 · feat/blind-box-close-redemption · Claude Opus 5.5 / @OwenTjandra
 

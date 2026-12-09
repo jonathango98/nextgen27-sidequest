@@ -11,7 +11,36 @@
     {% if notice %}<p class="card" role="status">{{ notice }}</p>{% endif %}
     {% if error_code %}{% include "partials/error.html" %}{% endif %}
 
+    {# UI-060: on a laptop the search stays on the left and the picked player shows on the right.
+       Phones show one at a time, as before: the search is hidden once a player is picked. #}
+    <div class="players-layout">
+    <section class="player-search stack" aria-label="Find a player"{% if picked or error_code %} hidden{% endif %}>
+      {# API-007: a plain form that works without JavaScript. HTMX updates the list while typing (API-002). #}
+      <form class="form" method="get" action="/admin/players" hx-get="/admin/players" hx-trigger="input changed delay:300ms from:#q" hx-target="#results" hx-select="#results" hx-swap="outerHTML">
+        <label for="q">Name</label>
+        <div class="search-row">
+          <input id="q" name="q" value="{{ q }}" maxlength="{{ query_max }}" autocomplete="off" autocapitalize="words" spellcheck="false" required>
+          <button class="icon-button search-button" type="submit" aria-label="Search"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg></button>
+        </div>
+      </form>
+
+      <div id="results">
+        {% if results %}
+          <nav aria-label="Players found">
+            <ul class="row-list">
+              {% for found in results %}
+                <li><a href="/admin/players?player={{ found.public_id | urlencode }}{% if q %}&amp;q={{ q | urlencode }}{% endif %}"{% if picked and found.public_id == picked.public_id %} aria-current="page"{% endif %}>{{ found.first_name }} {{ found.last_name }} · {{ found.church }}</a></li>
+              {% endfor %}
+            </ul>
+          </nav>
+          {% if more %}<p class="hint">Type more of the name to see everyone.</p>{% endif %}
+        {% elif q %}
+          <p class="hint">No players found.</p>
+        {% endif %}
+      </div>
+    </section>
     {% if picked %}
+    <section class="player-detail stack" aria-label="Picked player">
       {# SAFE-004: admins see the full last name. Never the under-18 answer or the PIN (SAFE-021). #}
       <article class="card player-card" data-player-card>
         <div class="title-row">
@@ -96,33 +125,11 @@
       {% else %}
         <p class="hint">No points yet.</p>
       {% endfor %}
-      <a class="button button-secondary" href="/admin/players">Find another</a>
+      <a class="button button-secondary find-another" href="/admin/players">Find another</a>
+    </section>
     {% elif error_code %}
       <a class="button button-secondary" href="/admin/players">Find another</a>
-    {% else %}
-      {# API-007: a plain form that works without JavaScript. HTMX updates the list while typing (API-002). #}
-      <form class="form" method="get" action="/admin/players" hx-get="/admin/players" hx-trigger="input changed delay:300ms from:#q" hx-target="#results" hx-select="#results" hx-swap="outerHTML">
-        <label for="q">Name</label>
-        <div class="search-row">
-          <input id="q" name="q" value="{{ q }}" maxlength="{{ query_max }}" autocomplete="off" autocapitalize="words" spellcheck="false" required>
-          <button class="icon-button search-button" type="submit" aria-label="Search"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg></button>
-        </div>
-      </form>
-
-      <div id="results">
-        {% if results %}
-          <nav aria-label="Players found">
-            <ul class="row-list">
-              {% for found in results %}
-                <li><a href="/admin/players?player={{ found.public_id | urlencode }}">{{ found.first_name }} {{ found.last_name }} · {{ found.church }}</a></li>
-              {% endfor %}
-            </ul>
-          </nav>
-          {% if more %}<p class="hint">Type more of the name to see everyone.</p>{% endif %}
-        {% elif q %}
-          <p class="hint">No players found.</p>
-        {% endif %}
-      </div>
     {% endif %}
+    </div>
   </div>
 {% endblock %}
