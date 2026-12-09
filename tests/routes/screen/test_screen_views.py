@@ -418,6 +418,7 @@ def test_wrap_020_recap_link_shows_the_totals(client, db_path):
     assert _stat(html, "takeaways shared") == "1"
     assert _stat(html, "most collected verse") == "John 3:16"
     assert "Coming soon" not in html
+    assert "<html" in html  # opened as a link, so the whole styled page
     # The recap is not one of the turns, so it goes on to the first view.
     assert _next(html) == main_screen.VIEWS[0]
 

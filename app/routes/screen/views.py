@@ -77,8 +77,12 @@ def _view_route(view: str):
 for _view in main_screen.VIEWS:
     router.add_api_route(f"/screen/{_view}", _view_route(_view), methods=["GET"])
 
-# WRAP-020: the recap link from 06, so the AV team can check it before Sunday. While the game is
-# off it shows what an admin picked, like every view (UI-044).
-router.add_api_route(
-    f"/screen/{main_screen.RECAP}", _view_route(main_screen.RECAP), methods=["GET"]
-)
+
+@router.get(f"/screen/{main_screen.RECAP}")
+def recap_screen(request: Request, key: Key, conn: Db):
+    """WRAP-020: the recap link from 06, so the AV team can check it before Sunday.
+
+    Opened as a link, never by the turns, so it is a whole page. While the game is off it shows
+    what an admin picked, like every view (UI-044).
+    """
+    return _render(request, conn, key, main_screen.RECAP, "screen/screen.html")
