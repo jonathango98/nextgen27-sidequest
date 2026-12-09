@@ -1,7 +1,7 @@
 """Usher and admin consoles (ARCH-035, GAME-112), the admin's game switch (GAME-101, GAME-110),
 and the admin's main screen panel (ARCH-037, UI-044).
 GET /usher, GET /admin, POST /admin/game-state, POST /admin/screen-off-view, POST /admin/blind-box/out,
-and POST /admin/redemption/close only (API-001). The usher console has the
+POST /admin/redemption/close, and POST /admin/wrapped/unlock only (API-001). The usher console has the
 scanner and the booth picker, where the usher picks a booth (GAME-041) or blind box claims at the
 game booth (GAME-073), and hidden item turn-ins (GAME-043). The other tools come with their own pieces.
 """
@@ -18,11 +18,20 @@ from app.auth.staff import CurrentStaff, require_role
 from app.db import get_db
 from app.forms import read_form
 from app.rendering import templates
-from app.services import blind_boxes, booths, game_state, journal, main_screen, sessions
+from app.services import (
+    blind_boxes,
+    booths,
+    game_state,
+    journal,
+    main_screen,
+    sessions,
+    wrapped,
+)
 
 PANEL = "staff/partials/game_state.html"
 SCREEN_PANEL = "staff/partials/main_screen.html"
 BOX_PANEL = "staff/partials/blind_boxes.html"
+WRAPPED_PANEL = "staff/partials/wrapped.html"
 BAD_OUT = "Please pick Blind boxes ran out or Back in stock."
 BAD_STATE = "Please pick Start, Pause, or Off."
 BAD_OFF_VIEW = "Please pick Message or Recap."
@@ -63,6 +72,7 @@ def _console(
         # GAME-076, GAME-078: the blind box switches, never a stock count (GAME-077).
         status = blind_boxes.redemption(conn)
         context["redemption"] = status
+        context["wrapped_unlocked"] = wrapped.is_unlocked(conn)  # WRAP-002
         if status.closed:
             timezone = request.app.state.config["game"]["timezone"]
             local = sessions.to_local(status.closed_at, timezone)  # GAME-105
@@ -152,3 +162,12 @@ def close_redemption(request: Request, staff: Admin, conn: Db):
     # GAME-078: one-way. The button asks first, because unclaimed boxes are lost.
     blind_boxes.close_redemption(conn, staff.id)
     return _box_panel_done(request, staff, conn)
+
+
+@router.post("/admin/wrapped/unlock", dependencies=[Depends(csrf.require_csrf)])
+def unlock_wrapped(request: Request, staff: Admin, conn: Db):
+    # WRAP-002, GAME-110: one-way. The button asks first. Each unlock is audited (ARCH-050).
+    wrapped.unlock(conn, staff.id)
+    if request.headers.get("HX-Request"):
+        return _console(request, staff, "admin", conn, panel=WRAPPED_PANEL)
+    return RedirectResponse("/admin", status_code=303)

@@ -1721,3 +1721,88 @@ a.menu-item {
     transform: scaleX(0.9);
   }
 }
+
+/* Wrapped (WRAP-010, 07 component table): full-width cards. Without JavaScript they stack down the page. */
+.wrapped-deck {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.wrapped-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 60vh;
+  min-height: 60dvh;
+  padding: var(--space-5);
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.wrapped-card p {
+  margin: 0;
+  font-size: var(--font-size-button);
+}
+
+.wrapped-card-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-title);
+  line-height: 1;
+  letter-spacing: var(--title-tracking);
+}
+
+/* Card 1 is Pear with black text, never white (UI-008) */
+.wrapped-card-welcome {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+/* wrapped.js: one card on screen, the rest wait to the side. Up and down still scroll the page. */
+.wrapped.is-deck {
+  overflow: hidden;
+}
+
+.is-deck .wrapped-deck {
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  gap: 0;
+  touch-action: pan-y;
+  transform: translateX(calc(var(--wrapped-index, 0) * -100%));
+  transition: transform var(--motion-enter) var(--motion-ease);
+}
+
+.wrapped-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.wrapped-nav[hidden] {
+  display: none;
+}
+
+.wrapped-nav .button {
+  padding: var(--space-2) var(--space-3);
+}
+
+.wrapped-count {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+/* UI-055: with Reduce Motion on, a card changes at once, with no slide */
+@media (prefers-reduced-motion: reduce) {
+  .is-deck .wrapped-deck {
+    transition: none;
+  }
+}
