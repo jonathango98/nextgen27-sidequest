@@ -17,7 +17,7 @@ FAKE_SESSION_KEY = "test-only-fake-session-key"
 FAKE_QR_KEY = "test-only-fake-signing-key"
 ADMIN = ("test-admin-1", "test password only 1")
 PLAYER_ID = "testpid01"
-SIDE = '<aside class="admin-side" hidden>'
+SIDE = '<div class="admin-side" hidden>'
 SHEET = "/static/css/admin-desktop.css"
 PAGES = ("/admin", "/admin/sessions", "/admin/players", "/admin/audit")
 
@@ -203,7 +203,7 @@ def test_ui_060_log_pages_have_log_out(client):
     _log_in(client)
     for page in ("/admin/audit", "/admin/activity"):
         html = client.get(page).text
-        menu = html[html.index(SIDE) : html.index("</aside>")]
+        menu = html[html.index(SIDE) : html.index('<main class="content"')]
         assert 'action="/logout"' in menu, page
         assert "Log out" in menu, page
 
@@ -233,3 +233,16 @@ def test_ui_060_players_search_stays_beside_picked_player(client, conn, db_path)
     link = re.search(rf'<a href="([^"]*player={public_id}[^"]*)"[^>]*>', page).group(0)
     assert "q=Test" in link
     assert 'aria-current="page"' in link
+
+
+def test_ui_060_dashboard_is_never_cached(client):
+    # Waiting notes and names show here, so Back after Log out on a shared laptop must not show them.
+    _log_in(client)
+    assert client.get("/admin").headers["cache-control"] == "no-store"
+
+
+def test_ui_060_menu_has_a_skip_link_to_the_page(client):
+    _log_in(client)
+    html = client.get("/admin/sessions").text
+    assert '<a class="admin-skip" href="#page">' in html
+    assert '<main class="content" id="page">' in html

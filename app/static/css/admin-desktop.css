@@ -77,11 +77,21 @@ body.admin-frame {
 
 .admin-side nav {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-3);
 }
 
-.admin-side nav ul + ul {
+/* Keyboard users can jump past the menu to the page */
+.admin-skip:not(:focus) {
+  position: absolute;
+  width: var(--sr-size);
+  height: var(--sr-size);
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.admin-side nav > ul + ul {
   padding-top: var(--space-3);
   border-top: thin solid var(--color-side-line);
 }
@@ -450,14 +460,19 @@ a[aria-current="page"] .admin-side-count {
   align-items: start;
 }
 
-.player-search[hidden] {
+.player-search[hidden],
+.player-search {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .player-search {
   grid-column: 1;
   position: sticky;
   top: var(--space-6);
+  max-height: calc(100dvh - 2 * var(--space-6));
+  overflow-y: auto;
 }
 
 .player-detail,

@@ -72,7 +72,7 @@ def _page(
                 ],
             }
     # UI-060: on a laptop the search list stays beside the picked player.
-    if query and not error:
+    if query:
         context["results"], context["more"] = admin_players.search(conn, query)
     if error:
         context |= {"error_code": error.code, "message": error.message}

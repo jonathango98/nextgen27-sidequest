@@ -55,7 +55,7 @@ def _clock(created_at: str, timezone: str) -> str:
 
 
 def _dashboard(conn: sqlite3.Connection, timezone: str) -> dict:
-    """UI-060: what the laptop dashboard adds under the game panel. Phones get the same page without it."""
+    """UI-060: what the laptop dashboard adds under the game panel. On phones it stays in hidden markup."""
     entries, _ = audit.recent(conn)
     return {
         # ARCH-050: the newest log entries, with names looked up like the Log page.
@@ -110,8 +110,13 @@ def _console(
         context |= {"error_code": "BAD_INPUT", "message": error}
     # API-002: HTMX gets only the panel it posted from, a normal browser gets the whole console.
     name = panel if request.headers.get("HX-Request") else "staff/console.html"
+    # UI-060: the dashboard shows waiting notes and names, so Back after Log out must not show a copy.
     response = templates.TemplateResponse(
-        request, name, context, status_code=400 if error else 200
+        request,
+        name,
+        context,
+        status_code=400 if error else 200,
+        headers={"Cache-Control": "no-store"},
     )
     csrf.set_token(response, token)
     return response
