@@ -3,7 +3,7 @@ and the admin's main screen panel (ARCH-037, UI-044).
 GET /usher, GET /admin, POST /admin/game-state, POST /admin/screen-off-view, POST /admin/blind-box/out,
 and POST /admin/redemption/close only (API-001). The usher console has the
 scanner and the booth picker, where the usher picks a booth (GAME-041) or blind box claims at the
-game booth (GAME-073). The other tools come with their own pieces.
+game booth (GAME-073), and hidden item turn-ins (GAME-043). The other tools come with their own pieces.
 """
 
 import sqlite3
@@ -83,10 +83,13 @@ def _console(
 
 
 @router.get("/usher")
-def usher_console(request: Request, staff: Usher, conn: Db, booth: str = ""):
+def usher_console(
+    request: Request, staff: Usher, conn: Db, booth: str = "", task: str = ""
+):
     # GAME-041: the usher picks their booth once, and it stays in the address, so a reload
     # keeps it. Each scan then records a visit there. GAME-073: "box" is the game booth, where
     # each scan hands over a blind box. No booth: a scan only says who it is.
+    # GAME-043: task=item turns scans into hidden item turn-ins, and keeps the booth for later.
     picked = None
     if booth.isascii() and booth.isdecimal():
         picked = booths.find_booth(conn, int(booth))
@@ -94,6 +97,8 @@ def usher_console(request: Request, staff: Usher, conn: Db, booth: str = ""):
         "booths": booths.list_booths(conn),
         "booth": picked,
         "box_claims": booth == BOX_CLAIMS,
+        "item_mode": task == "item",
+        "number_max": booths.ITEM_NUMBER_MAX,
     }
     return _console(request, staff, "usher", extra=extra)
 

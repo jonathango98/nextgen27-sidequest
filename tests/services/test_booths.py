@@ -1,3 +1,4 @@
+import sqlite3
 import threading
 
 import pytest
@@ -260,3 +261,145 @@ def test_data_024_two_ushers_at_once_pay_once(db_path, conn, booth, usher, cfg, 
         t.join()
     assert sorted(results) == ["ALREADY_DONE", "saved"]
     assert _score(conn, ids["testpid01"]) == cfg["points"]["booth_visit"]
+
+
+# Hidden item turn-ins (GAME-043, DATA-025). Fake item numbers only (SAFE-010).
+
+
+@pytest.fixture
+def item(conn, admin):
+    return booths.add_item(conn, "1", admin)
+
+
+def _claim(conn, usher, cfg, text="1", public_id="testpid01"):
+    return booths.claim_item(
+        conn, item_text=text, public_id=public_id, staff_id=usher, config=cfg
+    )
+
+
+def test_game_043_first_player_claims_item_with_points_from_config(
+    conn, item, usher, cfg, ids
+):
+    claim = _claim(conn, usher, cfg)
+    amount = cfg["points"]["hidden_item"]  # AI-013
+    assert claim == booths.ItemClaim(1, amount)
+    assert _score(conn, ids["testpid01"]) == amount
+    row = conn.execute("SELECT * FROM hidden_item WHERE id = ?", (item,)).fetchone()
+    assert (row["claimed_by"], row["recorded_by"]) == (ids["testpid01"], usher)
+    assert row["claimed_at"] is not None
+    ledger = conn.execute("SELECT * FROM point_ledger").fetchone()
+    assert (ledger["reason_code"], ledger["source_type"], ledger["source_id"]) == (
+        "hidden_item",
+        "hidden_item",
+        item,
+    )
+    assert booths.list_items(conn)[0].is_claimed
+
+
+def test_game_043_second_claim_by_another_player_is_refused(
+    conn, item, usher, cfg, ids
+):
+    _claim(conn, usher, cfg)
+    refused = _refused(lambda: _claim(conn, usher, cfg, public_id="testpid02"))
+    assert (refused.status, refused.code, refused.message) == (
+        409,
+        "ITEM_CLAIMED",
+        "This item was already turned in.",
+    )
+    assert _score(conn, ids["testpid02"]) == 0
+    row = conn.execute("SELECT claimed_by FROM hidden_item").fetchone()
+    assert row["claimed_by"] == ids["testpid01"]
+
+
+def test_game_043_same_player_cannot_claim_an_item_twice(conn, item, usher, cfg, ids):
+    _claim(conn, usher, cfg)
+    assert _refused(lambda: _claim(conn, usher, cfg)).code == "ITEM_CLAIMED"
+    assert _score(conn, ids["testpid01"]) == cfg["points"]["hidden_item"]
+
+
+def test_game_043_one_player_can_turn_in_different_items(
+    conn, admin, item, usher, cfg, ids
+):
+    booths.add_item(conn, "2", admin)
+    _claim(conn, usher, cfg, text="1")
+    _claim(conn, usher, cfg, text="2")
+    assert _score(conn, ids["testpid01"]) == 2 * cfg["points"]["hidden_item"]
+
+
+def test_game_043_number_not_in_the_list_saves_nothing(conn, item, usher, cfg, ids):
+    refused = _refused(lambda: _claim(conn, usher, cfg, text="2"))
+    assert (refused.status, refused.code) == (404, "NOT_FOUND")
+    assert "Item 2" in refused.message
+    assert _score(conn, ids["testpid01"]) == 0
+
+
+@pytest.mark.parametrize("text", ["", "abc", "0", "-1", "1.5", "+1", "10000"])
+def test_game_043_bad_item_number_is_refused(conn, item, usher, cfg, ids, text):
+    refused = _refused(lambda: _claim(conn, usher, cfg, text=text))
+    assert (refused.status, refused.code) == (400, "BAD_INPUT")
+    assert conn.execute("SELECT claimed_by FROM hidden_item").fetchone()[0] is None
+
+
+def test_game_043_unknown_player_saves_nothing(conn, item, usher, cfg):
+    refused = _refused(lambda: _claim(conn, usher, cfg, public_id="nobody"))
+    assert refused.status == 404
+    assert conn.execute("SELECT claimed_by FROM hidden_item").fetchone()[0] is None
+    assert conn.execute("SELECT count(*) FROM point_ledger").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize(("state", "code"), [("paused", "PAUSED"), ("off", "GAME_OFF")])
+def test_game_102_item_turn_in_refused_unless_game_is_on(
+    conn, item, usher, cfg, ids, state, code
+):
+    set_state(conn, state)
+    with pytest.raises(GameNotOn) as refused:
+        _claim(conn, usher, cfg)
+    assert refused.value.error_code == code
+    assert conn.execute("SELECT claimed_by FROM hidden_item").fetchone()[0] is None
+    assert _score(conn, ids["testpid01"]) == 0
+
+
+def test_data_025_claimed_item_never_changes(conn, item, usher, cfg, ids):
+    _claim(conn, usher, cfg)
+    with pytest.raises(sqlite3.IntegrityError, match="already claimed"):
+        conn.execute(
+            "UPDATE hidden_item SET claimed_by = ? WHERE id = ?",
+            (ids["testpid02"], item),
+        )
+
+
+def test_data_025_two_ushers_at_once_claim_once(db_path, conn, item, usher, cfg, ids):
+    other_usher = create_account(conn, "test-usher-2", "example-password-3", "usher")
+    results = []
+
+    def scan(staff_id, public_id):
+        own = connect(db_path)
+        try:
+            _claim(own, staff_id, cfg, public_id=public_id)
+            results.append("saved")
+        except BoothRefused as refused:
+            results.append(refused.code)
+        finally:
+            own.close()
+
+    threads = [
+        threading.Thread(target=scan, args=args)
+        for args in ((usher, "testpid01"), (other_usher, "testpid02"))
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(results) == ["ITEM_CLAIMED", "saved"]
+    total = conn.execute("SELECT coalesce(sum(amount), 0) FROM point_ledger").fetchone()
+    assert total[0] == cfg["points"]["hidden_item"]
+
+
+def test_eng_113_preview_adds_fake_item_numbers_once(conn, admin):
+    booths.add_item(conn, str(booths.PREVIEW_ITEM_NUMBERS[0]), admin)
+    added = booths.seed_preview(conn)
+    assert added == list(booths.PREVIEW_ITEM_NUMBERS[1:])  # only what is missing
+    assert [i.item_number for i in booths.list_items(conn)] == list(
+        booths.PREVIEW_ITEM_NUMBERS
+    )
+    assert booths.seed_preview(conn) == []  # a restart adds nothing twice

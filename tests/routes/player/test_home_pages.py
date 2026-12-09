@@ -13,7 +13,7 @@ from app.auth.current import CurrentPlayer, get_current_player
 from app.config import load_config
 from app.db import connect
 from app.main import create_app
-from app.services import journal, points, qr
+from app.services import booths, journal, points, qr
 from app.services.game_state import set_state
 from tests.conftest import seed_fake_players
 
@@ -193,6 +193,26 @@ def test_game_074_open_box_shows_one_fewer_after_a_claim(client):
     assert '<p class="page-sub">1 ready</p>' in html
     assert page_text(html).count("Claimed") == 1
     assert page_text(html).count("Ready") == 1
+
+
+def test_game_043_quests_count_turned_in_items(client):
+    _as(client, 0)
+    assert _quest_progress(client.get("/quests").text, "Hidden items") == "None yet"
+    conn, player_id = _ledger(client)
+    try:
+        set_state(conn, "on")
+        for item_id in (1, 2):  # two items, fake ids (SAFE-010)
+            points.award(
+                conn,
+                player_id=player_id,
+                reason_code=booths.ITEM_REASON,
+                amount=load_config()["points"]["hidden_item"],
+                source_type="hidden_item",
+                source_id=item_id,
+            )
+    finally:
+        conn.close()
+    assert _quest_progress(client.get("/quests").text, "Hidden items") == "2 found"
 
 
 def _set_switch(client, sql):

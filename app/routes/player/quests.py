@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from app.auth.current import CurrentPlayer, get_current_player
 from app.db import get_db
 from app.rendering import templates
-from app.services import journal, points
+from app.services import booths, journal, points
 
 router = APIRouter()
 
@@ -26,6 +26,7 @@ def quest_list(cfg: dict, done: dict[str, int] | None = None) -> list[dict]:
     pts = cfg["points"]
     per_day = cfg["limits"]["photobooth_per_day"]
     joined = done.get(points.JOIN_REASON, 0) > 0
+    items = done.get(booths.ITEM_REASON, 0)
     return [
         # GAME-010: someone from another church. The new church bonus comes on top (GAME-011).
         # Counted here once connections.answers pays points.
@@ -62,10 +63,11 @@ def quest_list(cfg: dict, done: dict[str, int] | None = None) -> list[dict]:
             "progress": f"0 / {per_day}",
             "points": pts["photobooth"],
         },
+        # GAME-043: each item the player turned in first.
         {
             "title": "Hidden items",
             "how": "Find them",
-            "progress": "None yet",
+            "progress": f"{items} found" if items else "None yet",
             "points": pts["hidden_item"],
         },
         # GAME-040: done once the join award is in the ledger.
