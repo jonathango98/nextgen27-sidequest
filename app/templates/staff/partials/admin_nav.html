@@ -4,7 +4,8 @@
 {% macro item(href, label, here, count=none) %}
   <li><a href="{{ href }}"{% if here %} aria-current="page"{% endif %}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ caller() }}</svg>{{ label }}{% if count %}<span class="admin-side-count">{{ count }}<span class="visually-hidden"> waiting</span></span>{% endif %}</a></li>
 {% endmacro %}
-<aside class="admin-side" hidden>
+<div class="admin-side" hidden>
+  <a class="admin-skip" href="#page">Skip to page</a>
   <p class="brand"><img src="{{ static_url('img/k-mark-white.webp') }}" alt="" height="22">Side Quest<span class="role-pill">Admin</span></p>
   <nav aria-label="Admin pages">
     <ul>
@@ -21,7 +22,6 @@
       {% call item("/admin/booths", "Booths", path.startswith("/admin/booths")) %}<path d="M3 9l1.5-5h15L21 9"></path><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"></path><path d="M5 13v8h14v-8"></path>{% endcall %}
       {% call item("/admin/hidden-items", "Hidden items", path.startswith("/admin/hidden-items")) %}<circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.35-4.35"></path>{% endcall %}
     </ul>
-  </nav>
   <div class="admin-side-foot">
     <p>{{ request.state.staff.username }}</p>
     <ul>
@@ -39,4 +39,5 @@
       {% endif %}
     </ul>
   </div>
-</aside>
+  </nav>
+</div>

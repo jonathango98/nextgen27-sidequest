@@ -14,7 +14,8 @@
     {# UI-060: on a laptop the search stays on the left and the picked player shows on the right.
        Phones show one at a time, as before: the search is hidden once a player is picked. #}
     <div class="players-layout">
-    <section class="player-search stack" aria-label="Find a player"{% if picked or error_code %} hidden{% endif %}>
+    {# No .stack while hidden: its display:flex would beat the hidden attribute on phones. #}
+    <section class="player-search{% if not (picked or error_code) %} stack{% endif %}" aria-label="Find a player"{% if picked or error_code %} hidden{% endif %}>
       {# API-007: a plain form that works without JavaScript. HTMX updates the list while typing (API-002). #}
       <form class="form" method="get" action="/admin/players" hx-get="/admin/players" hx-trigger="input changed delay:300ms from:#q" hx-target="#results" hx-select="#results" hx-swap="outerHTML">
         <label for="q">Name</label>
