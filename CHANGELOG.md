@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Picked through `/pick-task`. Due 2026-12-11 (PRD-054).
 - Rule IDs: GAME-103, GAME-111, GAME-114, ARCH-081, ENG-101, ENG-108
 - Status: Started
-- PR: draft
+- PR: #108
 
 ## 2026-12-07 · feat/admin-players · Claude Opus 5.5 / @jonathango98
 

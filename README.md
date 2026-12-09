@@ -62,7 +62,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
-| `admin.award-revoke` Admins add or take away points by hand, with a reason | `feat/admin-award-revoke` | draft | 2026-12-08 | Claude Opus 5.5 / @jonathango98 |
+| `admin.award-revoke` Admins add or take away points by hand, with a reason | `feat/admin-award-revoke` | #108 | 2026-12-08 | Claude Opus 5.5 / @jonathango98 |
 
 ### Planned
 
