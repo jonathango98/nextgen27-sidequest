@@ -1,4 +1,5 @@
-"""Scanner page (ARCH-025, UI-037), saving a scan (GAME-014), and the icebreaker (GAME-017),
+"""Scanner page (ARCH-025, UI-037), saving a scan (GAME-014) or a session check-in (GAME-020),
+and the icebreaker (GAME-017),
 where each player saves the answer they typed for the other (GAME-015, GAME-016),
 with the words of a picked verse (DEC-083)."""
 
@@ -13,7 +14,7 @@ from app.auth.current import CurrentPlayer, LoginRequired, get_current_player
 from app.db import get_db
 from app.forms import read_form
 from app.rendering import templates
-from app.services import bible, connections
+from app.services import bible, checkins, connections, players, qr
 from app.services.game_state import GAME_NOT_ON_MESSAGES, GameNotOn, current_state
 
 router = APIRouter()
@@ -53,6 +54,11 @@ def scanner(request: Request, player: Player):
 @router.post("/scan", dependencies=[Depends(csrf.require_csrf)])
 def scan_submit(request: Request, player: Player, conn: Db, form: Form, now: Now):
     # API-002: only the result fragment, swapped in under the camera.
+    config = request.app.state.config
+    payload = form.get("payload", "")
+    # GAME-020: a session code from the hall screen is a check-in. Anything else is My Code.
+    if players.scan_kind(payload.strip(), config["qr"]) == qr.SESSION_KIND:
+        return _check_in(request, player, conn, payload, now)
     try:
         met = connections.scan(
             conn,
@@ -70,6 +76,29 @@ def scan_submit(request: Request, player: Player, conn: Db, form: Form, now: Now
         )
     # GAME-017: straight to the icebreaker, which shows the friend's name, church, and question.
     return Response(status_code=204, headers={"HX-Redirect": f"/connections/{met.id}"})
+
+
+def _check_in(request: Request, player: CurrentPlayer, conn, payload: str, now: float):
+    # GAME-022, GAME-023, GAME-025: saved with its tier points, once per session. GameNotOn goes
+    # to the app's 423 handler, like every other earning action (API-020).
+    try:
+        result = checkins.check_in(
+            conn,
+            player_public_id=player.public_id,
+            payload=payload,
+            now=now,
+            config=request.app.state.config,
+        )
+    except players.ScanRefused as refused:
+        return templates.TemplateResponse(
+            request,
+            "partials/error.html",
+            {"error_code": refused.code, "message": refused.message},
+            status_code=refused.status,
+        )
+    return templates.TemplateResponse(
+        request, "player/partials/checked_in.html", {"checkin": result}
+    )
 
 
 @router.get("/connections/{connection_id}")

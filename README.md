@@ -64,6 +64,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
+| `checkin.hall` Hall check-in screen with a changing code and a countdown, earliest players get the most points | feat/checkin-hall | #113 | 2026-12-09 | Claude Opus 5.5 / @marcjason2012 |
 
 ### Planned
 
