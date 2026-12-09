@@ -124,7 +124,9 @@ def test_arch_050_each_press_writes_one_audit_row(client, db_path):
 def test_game_108_off_asks_to_confirm_but_pause_does_not(client):
     _log_in(client, *ADMIN)
     forms = re.findall(r"<form [^>]*>", client.get("/admin").text)
-    confirms = [f for f in forms if "hx-confirm" in f]
+    # Only the game switch's forms. The blind box panel has its own confirms (GAME-076, GAME-078).
+    switch = [f for f in forms if 'action="/admin/game-state"' in f]
+    confirms = [f for f in switch if "hx-confirm" in f]
     assert len(confirms) == 1
     assert "Sign-up closes" in confirms[0]
 

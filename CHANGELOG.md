@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-09 · feat/blind-box-close-redemption · Claude Opus 5.5 / @OwenTjandra
 
-- What: Claims `blind-box.close-redemption`: on Sunday the game is off, but players can still collect their blind boxes until an admin presses a button to close collecting. Admins also get a button to say the blind boxes ran out, which players see on their phone, and a button to undo it.
+- What: Builds `blind-box.close-redemption`, the last Blind boxes piece. Migration 0016 adds `game_state.blind_boxes_out` (`redemption_closed_at` was already there from 0003). New admin panel under the game switch, with Blind boxes ran out / Back in stock (`POST /admin/blind-box/out`) and Close redemption (`POST /admin/redemption/close`), both admin only (GAME-110), each press with an audit row and HTMX swapping only the panel (DEC-078). Ran out asks first. Close asks first and is one-way: there is no reopen, so unclaimed boxes are lost (GAME-078). `claim_box()` now refuses after Close with 423 `GAME_OFF` "Blind box collecting has closed." even if the game is started again, and while ran out with 409 `OUT_OF_STOCK` (DATA-029, GAME-076, API-020). Claims while off keep working until Close, and points stay refused while off (GAME-108). While ran out or closed, Claim box shows the reason with no tiles or count, and Home's Claim box button says why and its progress bar hides (GAME-076, GAME-077). Updates `test_game_108_off_asks_to_confirm_but_pause_does_not` to count only the game switch's forms, since the new panel has its own confirms. Removes the Blind boxes Planned row (ENG-108). Preview seed: N/A, the hand test uses the buttons. Checked at 360px in Chromium and WebKit.
 - Why: Picked through `/pick-task`. Due 2026-12-18 (PRD-054). Finishes the Blind boxes feature.
-- Rule IDs: GAME-078, GAME-108, GAME-110, API-020, GAME-076, GAME-077, DATA-029, DEC-078
-- Status: Started
+- Rule IDs: GAME-076, GAME-077, GAME-078, GAME-108, GAME-110, API-020, DATA-029, DEC-078, ARCH-050, API-007, AI-013, AI-042, AI-044, ENG-108
+- Status: Done
 - PR: #112
 
 ## 2026-12-08 · feat/blind-box-handout · Claude Opus 5.5 / @OwenTjandra

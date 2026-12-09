@@ -32,6 +32,11 @@
     {# GAME-085, DEC-073: only your own standing, and nothing in the bottom half (UI-050). #}
     {% if standing and standing.place %}<p class="standing">You're #{{ standing.place }}</p>
     {% elif standing %}<p class="standing">You're in the top {{ standing.top_percent }}%</p>{% endif %}
+    {# GAME-076, GAME-078: once the boxes ran out or collecting closed, the bar hides. #}
+    {% set boxes_out = redemption is defined and redemption.out %}
+    {% set boxes_closed = redemption is defined and redemption.closed %}
+    {% set boxes_over = boxes_out or boxes_closed %}
+    {% if not boxes_over %}
     {# GAME-071: once every box is earned there is no next box, so the bar is full and says so in words. #}
     <div class="progress home-progress">
       {% if box.all_earned %}
@@ -43,6 +48,7 @@
         <div class="progress-fill" style="width: {{ box.percent }}%"></div>
       </div>
     </div>
+    {% endif %}
   </section>
 
   {# A tile is a link while it can be used, and a switched-off button while it waits. #}
@@ -76,7 +82,8 @@
       {% endcall %}
     </div>
     {% call tile("/box", reading, "button button-secondary button-tile") %}
-      <span class="tile-title">Claim box</span>
+      {# GAME-076, GAME-078: Claim box says why there is nothing to collect. #}
+      <span class="tile-title">{% if boxes_out %}Blind boxes ran out{% elif boxes_closed %}Box collecting closed{% else %}Claim box{% endif %}</span>
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
     {% endcall %}
   </nav>

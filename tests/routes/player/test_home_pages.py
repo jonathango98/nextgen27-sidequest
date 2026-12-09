@@ -193,3 +193,44 @@ def test_game_074_open_box_shows_one_fewer_after_a_claim(client):
     assert '<p class="page-sub">1 ready</p>' in html
     assert page_text(html).count("Claimed") == 1
     assert page_text(html).count("Ready") == 1
+
+
+def _set_switch(client, sql):
+    conn = connect(client.app.state.db_path)
+    try:
+        conn.execute(sql)
+    finally:
+        conn.close()
+
+
+def test_game_076_ran_out_shows_on_open_box_and_home(client):
+    _as(client, 2 * STEP)
+    _set_switch(client, "UPDATE game_state SET blind_boxes_out = 1")
+    box = page_text(client.get("/box").text)
+    assert "The blind boxes ran out" in box
+    assert "ready" not in box.lower() and "How to claim" not in box
+    home = client.get("/").text
+    assert "Blind boxes ran out" in page_text(home)
+    assert 'class="progress-track"' not in home  # the bar hides
+    assert "left" not in page_text(home).lower()  # GAME-077
+
+
+def test_game_076_back_in_stock_shows_boxes_again(client):
+    _as(client, STEP)
+    _set_switch(client, "UPDATE game_state SET blind_boxes_out = 1")
+    _set_switch(client, "UPDATE game_state SET blind_boxes_out = 0")
+    assert '<p class="page-sub">1 ready</p>' in client.get("/box").text
+    home = client.get("/").text
+    assert 'class="progress-track"' in home and "Claim box" in page_text(home)
+
+
+def test_game_078_closed_collecting_shows_on_open_box_and_home(client):
+    _as(client, STEP)
+    _set_switch(
+        client, "UPDATE game_state SET redemption_closed_at = '2027-03-07T17:00:00Z'"
+    )
+    box = page_text(client.get("/box").text)
+    assert "Blind box collecting has closed" in box and "ready" not in box.lower()
+    home = client.get("/").text
+    assert "Box collecting closed" in page_text(home)
+    assert 'class="progress-track"' not in home

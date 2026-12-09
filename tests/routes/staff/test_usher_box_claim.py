@@ -178,3 +178,36 @@ def test_game_077_no_boxes_left_count_on_the_usher_page(client, db_path):
     _log_in(client)
     page = client.get("/usher?booth=box").text + _scan(client).text
     assert "left" not in page.lower()
+
+
+def _switch(db_path, sql):
+    conn = connect(db_path)
+    try:
+        conn.execute(sql)
+    finally:
+        conn.close()
+
+
+def test_game_076_scan_refused_while_ran_out(client, db_path):
+    _give(db_path, STEP)
+    _switch(db_path, "UPDATE game_state SET blind_boxes_out = 1")
+    _log_in(client)
+    response = _scan(client)
+    assert response.status_code == 409
+    assert 'data-error-code="OUT_OF_STOCK"' in response.text
+    assert "All the blind boxes are gone." in response.text
+    assert _claims(db_path) == 0
+
+
+def test_game_078_scan_refused_after_close(client, db_path):
+    _give(db_path, STEP)
+    _set_state(db_path, "off")
+    _switch(
+        db_path, "UPDATE game_state SET redemption_closed_at = '2027-03-07T17:00:00Z'"
+    )
+    _log_in(client)
+    response = _scan(client)
+    assert response.status_code == 423
+    assert 'data-error-code="GAME_OFF"' in response.text
+    assert "Blind box collecting has closed." in response.text
+    assert _claims(db_path) == 0

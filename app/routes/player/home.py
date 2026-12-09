@@ -45,6 +45,8 @@ def home(request: Request, player: Player, conn: Db):
         "journal_points": cfg["points"]["journal_takeaway"],
         # GAME-070, GAME-071: points since the last milestone, worked out from score.
         "box": blind_boxes.progress(player.score, cfg["blind_box"]),
+        # GAME-076, GAME-078: the bar hides and Claim box says why, once boxes ran out or closed.
+        "redemption": blind_boxes.redemption(conn),
     }
     response = templates.TemplateResponse(request, "player/home.html", context)
     csrf.set_token(response, token)
