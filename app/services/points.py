@@ -110,6 +110,59 @@ def award_join(
     return _in_transaction(conn, write)
 
 
+class ManualRefused(ValueError):
+    """An admin's manual change was refused. Routes show the message with BAD_INPUT."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
+
+
+# Not a game number: the longest reason an admin can write (GAME-111).
+NOTE_MAX_CHARS = 200
+
+
+def manual(
+    conn: sqlite3.Connection, *, player_id: int, amount: int, note: str, admin_id: int
+) -> int:
+    """An admin awards (amount > 0) or revokes (amount < 0) points by hand (GAME-111).
+
+    Needs a written reason, saved on the ledger row and its audit row (ARCH-050). Works in
+    every game state (GAME-103). A revoke never takes the score below 0 (GAME-114).
+    """
+    if amount == 0:
+        raise ValueError("A manual change is never zero (GAME-004)")
+    note = note.strip()
+    if not note:
+        raise ManualRefused("Please write a reason.")
+    if len(note) > NOTE_MAX_CHARS:
+        raise ManualRefused(f"Keep the reason to {NOTE_MAX_CHARS} characters or fewer.")
+    reason_code = "manual_award" if amount > 0 else "manual_revoke"
+
+    def write():
+        # Read the score inside the write lock, so two revokes can't both pass the check.
+        have = score(conn, player_id)
+        if have + amount < 0:
+            raise ManualRefused(f"They only have {have} points.")
+        ledger_id = conn.execute(
+            "INSERT INTO point_ledger (player_id, amount, reason_code, note, created_by)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (player_id, amount, reason_code, note, admin_id),
+        ).lastrowid
+        audit.record(
+            conn,
+            actor_type="admin",
+            actor_id=admin_id,
+            action=reason_code,
+            target_type="point_ledger",
+            target_id=ledger_id,
+            reason=note,
+        )
+        return ledger_id
+
+    return _in_transaction(conn, write)
+
+
 def award_counts(conn: sqlite3.Connection, public_id: str) -> dict[str, int]:
     """How many awards this player has had, per reason, for quest progress. Read only.
 

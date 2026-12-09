@@ -6,7 +6,15 @@ import pytest
 from app.config import load_config
 from app.db import connect, migrate
 from app.services.game_state import GameNotOn, set_state
-from app.services.points import AlreadyAwarded, award, award_join, score
+from app.services.points import (
+    NOTE_MAX_CHARS,
+    AlreadyAwarded,
+    ManualRefused,
+    award,
+    award_join,
+    manual,
+    score,
+)
 
 FAKE_PIN_HASH = "not-a-real-hash"  # fake data (ENG-047)
 # Real amounts from config, never a hardcoded game number (AI-013).
@@ -235,3 +243,106 @@ def test_arch_040_award_joins_callers_transaction(conn, player):
     conn.execute("ROLLBACK")
     assert _count(conn, "point_ledger") == 0
     assert _count(conn, "audit_log") == 0
+
+
+@pytest.fixture
+def admin(conn):
+    return conn.execute(
+        "INSERT INTO staff_account (username, password_hash, role)"
+        " VALUES ('test-admin-1', 'not-a-real-hash', 'admin')"
+    ).lastrowid
+
+
+def _manual(conn, player, admin, amount, note="Test reason"):
+    return manual(conn, player_id=player, amount=amount, note=note, admin_id=admin)
+
+
+@pytest.mark.parametrize(
+    ("amount", "code"), [(AMOUNT, "manual_award"), (-AMOUNT, "manual_revoke")]
+)
+def test_game_111_manual_change_saves_reason_and_audit_row(
+    conn, player, admin, amount, code
+):
+    _give(conn, player)
+    ledger_id = _manual(conn, player, admin, amount, note="  paper fallback ")
+    row = conn.execute(
+        "SELECT * FROM point_ledger WHERE id = ?", (ledger_id,)
+    ).fetchone()
+    assert (row["amount"], row["reason_code"], row["note"], row["created_by"]) == (
+        amount,
+        code,
+        "paper fallback",
+        admin,
+    )
+    entry = conn.execute("SELECT * FROM audit_log ORDER BY id DESC").fetchone()
+    assert (
+        entry["actor_type"],
+        entry["actor_id"],
+        entry["action"],
+        entry["target_type"],
+        entry["target_id"],
+        entry["reason"],
+    ) == ("admin", admin, code, "point_ledger", ledger_id, "paper fallback")
+    assert not conn.in_transaction
+
+
+@pytest.mark.parametrize("note", ["", "   ", "x" * (NOTE_MAX_CHARS + 1)])
+def test_game_111_manual_change_needs_a_short_reason(conn, player, admin, note):
+    with pytest.raises(ManualRefused):
+        _manual(conn, player, admin, AMOUNT, note=note)
+    assert _count(conn, "point_ledger") == 0
+    assert _count(conn, "audit_log") == 0
+
+
+def test_game_111_reason_at_the_limit_is_kept(conn, player, admin):
+    _manual(conn, player, admin, AMOUNT, note="x" * NOTE_MAX_CHARS)
+    assert score(conn, player) == AMOUNT
+
+
+def test_game_004_manual_change_is_never_zero(conn, player, admin):
+    with pytest.raises(ValueError):
+        _manual(conn, player, admin, 0)
+
+
+def test_game_114_revoke_never_below_zero(conn, player, admin):
+    _give(conn, player)
+    with pytest.raises(ManualRefused) as refused:
+        _manual(conn, player, admin, -(AMOUNT + 1))
+    assert str(AMOUNT) in refused.value.message
+    assert score(conn, player) == AMOUNT
+    _manual(conn, player, admin, -AMOUNT)
+    assert score(conn, player) == 0
+    assert not conn.in_transaction
+
+
+def test_game_114_two_revokes_at_once_never_below_zero(db_path, conn, player, admin):
+    _give(conn, player)
+    conn.commit()
+    start = threading.Barrier(2)
+    results = []
+
+    def revoke():
+        own = connect(db_path)
+        try:
+            start.wait()
+            results.append(_manual(own, player, admin, -AMOUNT))
+        except ManualRefused:
+            results.append("refused")
+        finally:
+            own.close()
+
+    threads = [threading.Thread(target=revoke) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert results.count("refused") == 1
+    assert score(conn, player) == 0
+
+
+@pytest.mark.parametrize("state", ["paused", "off"])
+def test_game_103_manual_change_works_while_paused_or_off(conn, player, admin, state):
+    set_state(conn, state)
+    _manual(conn, player, admin, AMOUNT)
+    _manual(conn, player, admin, -AMOUNT)
+    assert _count(conn, "point_ledger") == 2
