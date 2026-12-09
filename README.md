@@ -21,7 +21,7 @@ The app is built by a small volunteer team. It is not built yet. This repo curre
 
 ## Project status
 
-Status last updated: 2026-12-09 by Claude Opus 5.5 / @OwenTjandra
+Status last updated: 2026-12-09 by Claude Opus 5.5 / @marcjason2012
 
 **Before you start anything**, check that nobody else is on it. A branch only shows up here after it merges, so also run:
 
@@ -64,6 +64,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
+| `wrapped.cards` Wrapped opens when an admin unlocks it, then players swipe through story cards starting with Welcome | feat/wrapped-cards | draft | 2026-12-09 | Claude Opus 5.5 / @marcjason2012 |
 | `checkin.hall` Hall check-in screen with a changing code and a countdown, earliest players get the most points | feat/checkin-hall | #113 | 2026-12-09 | Claude Opus 5.5 / @marcjason2012 |
 
 ### Planned
