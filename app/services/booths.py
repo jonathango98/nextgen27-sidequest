@@ -1,6 +1,7 @@
 """Booths and hidden item numbers that admins enter before the event (GAME-110), and booth
 visits an usher records by scanning My Code, worth points once per booth (GAME-041, DATA-024).
 
+Hidden items: an usher records a turned-in item number for the first player only (GAME-043).
 SAFE-010: only item numbers are saved, never where an item is hidden.
 """
 
@@ -34,6 +35,10 @@ ITEM_NOT_FOUND = (
 )
 PLAYER_NOT_FOUND = (404, "NOT_FOUND", "We couldn't find that.")
 ALREADY_VISITED = (409, "ALREADY_DONE", "Already visited this booth. No extra points.")
+ITEM_CLAIMED = (409, "ITEM_CLAIMED", "This item was already turned in.")
+
+# GAME-043: the ledger reason and source for a turned-in item, so DATA-027 pays each item once.
+ITEM_REASON = "hidden_item"
 
 
 class BoothRefused(Exception):
@@ -60,6 +65,12 @@ class HiddenItem:
 @dataclass(frozen=True)
 class Visit:
     booth_name: str
+    earned: int
+
+
+@dataclass(frozen=True)
+class ItemClaim:
+    item_number: int
     earned: int
 
 
@@ -277,3 +288,82 @@ def record_visit(
         return Visit(booth.name, amount)
 
     return _write(conn, change)
+
+
+# Hidden item turn-ins (GAME-043, DATA-025)
+
+
+def claim_item(
+    conn: sqlite3.Connection,
+    *,
+    item_text: str,
+    public_id: str,
+    staff_id: int,
+    config: dict,
+) -> ItemClaim:
+    """Save that this player turned in this item, and give their points (GAME-043).
+
+    Only the first player to turn in an item number gets it, once in total (DATA-025).
+    Raises BoothRefused, or GameNotOn while paused or off (GAME-102), and then saves nothing.
+    """
+    number = parse_item_number(item_text)
+
+    def change():
+        # ARCH-042: read the state inside the transaction that saves the claim.
+        require_game_on(conn)
+        item = conn.execute(
+            "SELECT id, claimed_by FROM hidden_item WHERE item_number = ?", (number,)
+        ).fetchone()
+        if item is None:
+            raise BoothRefused(
+                404, "NOT_FOUND", f"Item {number} isn't in the list. Check the number."
+            )
+        if item["claimed_by"] is not None:
+            # GAME-043 E9: a second item with the same number means a printing mistake.
+            raise BoothRefused(*ITEM_CLAIMED)
+        player = conn.execute(
+            "SELECT id FROM player WHERE public_id = ?", (public_id,)
+        ).fetchone()
+        if player is None:
+            raise BoothRefused(*PLAYER_NOT_FOUND)
+        # DATA-025: only an unclaimed item changes. The write lock and the trigger in
+        # migration 0014 mean two ushers can't both claim it.
+        claimed = conn.execute(
+            "UPDATE hidden_item SET claimed_by = ?, recorded_by = ?,"
+            " claimed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
+            " WHERE id = ? AND claimed_by IS NULL",
+            (player["id"], staff_id, item["id"]),
+        ).rowcount
+        if claimed != 1:
+            raise BoothRefused(*ITEM_CLAIMED)
+        amount = config["points"]["hidden_item"]  # AI-013
+        # AI-041: the one points service, in this transaction, so the claim and points save together.
+        points.award(
+            conn,
+            player_id=player["id"],
+            reason_code=ITEM_REASON,
+            amount=amount,
+            source_type="hidden_item",
+            source_id=item["id"],
+        )
+        return ItemClaim(number, amount)
+
+    return _write(conn, change)
+
+
+# ENG-113, AI-047: fake item numbers for PR previews, so the try_it steps work. SAFE-010: numbers
+# only. The real list is typed in by an admin on game day and never lives in the repo.
+PREVIEW_ITEM_NUMBERS = (1, 2, 3)
+
+
+def seed_preview(conn: sqlite3.Connection) -> list[int]:
+    """A PR preview starts with no hidden items. Adds the fake numbers that are missing, once."""
+    added = []
+    for number in PREVIEW_ITEM_NUMBERS:
+        if conn.execute(
+            "SELECT 1 FROM hidden_item WHERE item_number = ?", (number,)
+        ).fetchone():
+            continue
+        conn.execute("INSERT INTO hidden_item (item_number) VALUES (?)", (number,))
+        added.append(number)
+    return added

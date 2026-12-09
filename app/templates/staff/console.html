@@ -7,6 +7,14 @@
   <div class="stack">
     {% if page == "usher" %}
       <h1>usher console.</h1>
+      {% if item_mode %}
+      {# GAME-043, OPS runbook: take the item, type its number, scan My Code, keep the item at the booth. #}
+      <div class="form">
+        <label for="item-number">Item number</label>
+        {% include "staff/partials/item_number_field.html" %}
+      </div>
+      <p class="hint">Type the number on the item, then scan the player's My Code. Only the first player to turn in an item earns points.</p>
+      {% else %}
       {# GAME-041, GAME-073: pick the booth once. A plain GET form, so it works without JavaScript (API-007). #}
       <form class="form booth-picker" method="get" action="/usher">
         <label for="booth">Booth</label>
@@ -24,6 +32,7 @@
       {% if booth %}<p class="hint">Scanning at {{ booth.name }}. Each player earns points once here.</p>{% endif %}
       {# GAME-077: no "boxes left" count here or anywhere. #}
       {% if box_claims %}<p class="hint">Handing out blind boxes. Each scan saves one box for that player.</p>{% endif %}
+      {% endif %}
       {# GAME-112: the same scanner players use (07 section 3). The server checks every code (ARCH-026). #}
       <div class="scanner" data-scanner data-start-on-tap data-format="{{ qr_format }}"
            data-wasm="/static/js/vendor/zxing-wasm-3.1.3-reader.wasm">
@@ -33,15 +42,29 @@
       <p class="scanner-help">Point at a code</p>
       <p class="scan-result" role="status" hidden></p>
       <p role="alert" hidden></p>
-      {# With a booth, a scan records a visit there (GAME-041). At the game booth, it hands over a
-         blind box (GAME-073). Without either, it only finds the player. #}
+      {# Hidden items: a scan records a turn-in (GAME-043). With a booth, a scan records a visit there
+         (GAME-041). At the game booth, it hands over a blind box (GAME-073). Otherwise it only finds the player. #}
+      {% if item_mode %}
+      <form data-scan-form hidden hx-post="/usher/hidden-item" hx-include="#item-number" hx-target="[data-scan-outcome]" hx-swap="innerHTML">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="payload">
+      </form>
+      {% else %}
       <form data-scan-form hidden hx-post="{{ '/usher/booth' if booth else '/usher/box-claim' if box_claims else '/usher/scan' }}" hx-target="[data-scan-outcome]" hx-swap="innerHTML">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="payload">
         {% if booth %}<input type="hidden" name="booth" value="{{ booth.id }}">{% endif %}
       </form>
+      {% endif %}
       <div data-scan-outcome></div>
       <button class="button" type="button" data-scan-again hidden></button>
+      {# 06 screen list: a big button for each scan type. The picked booth, or box claims, comes along both ways. #}
+      {% set kept = "box" if box_claims else (booth.id if booth else "") %}
+      {% if item_mode %}
+      <a class="button button-secondary" href="/usher{% if kept %}?booth={{ kept }}{% endif %}">Back to booth scans</a>
+      {% else %}
+      <a class="button button-secondary" href="/usher?task=item{% if kept %}&amp;booth={{ kept }}{% endif %}">Hidden items</a>
+      {% endif %}
       <a class="button button-secondary" href="/usher/players">Find player</a>
       {# ARCH-004: barcode-detector 3.2.2 (ZXing 3.1.3), served from our own server, not a CDN. #}
       <script src="/static/js/vendor/barcode-detector-3.2.2.ponyfill.js" defer></script>

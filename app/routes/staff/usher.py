@@ -1,6 +1,8 @@
 """Usher tools: find a player by name or by scanning My Code (GAME-112, GAME-113, DEC-065), and
-record a booth visit (GAME-041) or a blind box handed over (GAME-073) by scanning My Code.
-GET /usher/players, POST /usher/scan, POST /usher/booth, and POST /usher/box-claim only (API-001).
+record a booth visit (GAME-041), a blind box handed over (GAME-073), or a turned-in hidden item
+(GAME-043) by scanning My Code.
+GET /usher/players, POST /usher/scan, POST /usher/booth, POST /usher/box-claim, and
+POST /usher/hidden-item only (API-001).
 """
 
 import sqlite3
@@ -148,5 +150,40 @@ def box_claim(request: Request, staff: Usher, conn: Db, form: Form, now: Now):
         request,
         "staff/partials/box_claim.html",
         {"claim": claim, "picked": players.find(conn, public_id)},
+        headers=NO_STORE,
+    )
+
+
+@router.post("/usher/hidden-item", dependencies=[Depends(csrf.require_csrf)])
+def hidden_item(request: Request, staff: Usher, conn: Db, form: Form, now: Now):
+    # GAME-043: the usher types the item number, then scans My Code. The first player to
+    # turn in an item gets its points, once in total (DATA-025). API-002: only the fragment.
+    config = request.app.state.config
+    try:
+        # ARCH-026: the server checks the code, never trusting the phone that scanned it.
+        public_id = players.public_id_from_scan(
+            form.get("payload", ""), now, config["qr"]
+        )
+        claim = booths.claim_item(
+            conn,
+            item_text=form.get("item_number", ""),
+            public_id=public_id,
+            staff_id=staff.id,
+            config=config,
+        )
+    except (players.ScanRefused, booths.BoothRefused) as refused:
+        return _refused(request, refused.status, refused.code, refused.message)
+    except GameNotOn as paused:
+        # GAME-102, API-020: turn-ins wait until the game is on.
+        code = paused.error_code
+        return _refused(request, 423, code, GAME_NOT_ON_MESSAGES[code])
+    return templates.TemplateResponse(
+        request,
+        "staff/partials/item_claimed.html",
+        {
+            "claim": claim,
+            "picked": players.find(conn, public_id),
+            "number_max": booths.ITEM_NUMBER_MAX,
+        },
         headers=NO_STORE,
     )
