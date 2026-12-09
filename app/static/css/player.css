@@ -1531,8 +1531,10 @@ a.menu-item {
   padding: var(--space-2) var(--space-4);
 }
 
-/* A saved booth visit: the green message the usher checks (GAME-041) */
-.booth-saved {
+/* A saved booth visit: the green message the usher checks (GAME-041). A player's own check-in
+   uses the same green (GAME-020) */
+.booth-saved,
+.checked-in {
   border-color: var(--color-success);
   color: var(--color-success);
   font-weight: 600;

@@ -91,18 +91,30 @@ class ScanRefused(Exception):
         self.message = message
 
 
-def public_id_from_scan(payload: str, now: float, qr_cfg: dict) -> str:
-    """The public ID in a scanned My Code, once the server has checked the code (ARCH-026)."""
+def scan_kind(payload: str, qr_cfg: dict) -> str | None:
+    """The kind in a scanned SQ1 payload (ARCH-020), so POST /scan knows which quest it is.
+    Checks nothing else: public_id_from_scan does that."""
+    parts = payload.split(".")
+    if len(parts) != 4 or parts[0] != qr_cfg["format_version"]:
+        return None
+    return parts[1]
+
+
+def public_id_from_scan(
+    payload: str, now: float, qr_cfg: dict, kind: str = qr.PLAYER_KIND
+) -> str:
+    """The public ID in a scanned code of this kind, once the server has checked the code
+    (ARCH-026). My Code by default, or a session check-in code (GAME-020)."""
     parts = payload.split(".")  # ARCH-020: SQ1.<kind>.<public_id>.<code>
     if (
         len(parts) != 4
         or parts[0] != qr_cfg["format_version"]
-        or parts[1] != qr.PLAYER_KIND
+        or parts[1] != kind
         or not parts[2]
     ):
         raise ScanRefused(*NOT_A_CODE)  # ARCH-025
     # ARCH-026: the code in the payload proves nothing until the server has checked it.
-    if not qr.verify(qr.PLAYER_KIND, parts[2], parts[3], now, qr_cfg):
+    if not qr.verify(kind, parts[2], parts[3], now, qr_cfg):
         raise ScanRefused(*CODE_EXPIRED)  # ARCH-022
     return parts[2]
 

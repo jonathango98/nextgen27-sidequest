@@ -5,7 +5,7 @@
 
 Every planned piece of work and what it needs first (ENG-105 to ENG-108), grouped by the week it is due (PRD-054). Pieces flow left to right in time: finishing one unlocks the pieces it points to. Run `/pick-task` to claim one.
 
-**Working** 45 · **In progress** 0 · **Ready** 5 · **Waiting** 3 · **Needs decision** 0
+**Working** 45 · **In progress** 1 · **Ready** 4 · **Waiting** 3 · **Needs decision** 0
 
 Colors: green Working, blue In progress, gold Ready, gray Waiting, red dashed Needs decision.
 
@@ -182,18 +182,13 @@ flowchart LR
   classDef waiting fill:#f1f0eb,stroke:#c3c0b6,color:#545a66
   classDef decision fill:#fdeeec,stroke:#b42318,stroke-dasharray:4 3,color:#14151a
   class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_close_redemption,blind_box_handout,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booth_answers,explore_booths,explore_items,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console working
-  class checkin_hall,photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
+  class checkin_hall in_progress
+  class photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
   class wrapped_collection,wrapped_save_image,wrapped_stat_cards waiting
 ```
 
 ## Ready now
 
-- `checkin.hall`: An admin makes a link to a session's hall check-in page and types the time check-in closes. The page shows a check-in code that keeps changing, so a photo of it soon stops working, and a big countdown to that time. A player scans it to check in, and the first players to check in get the most points. (L, hard, admin-screens, due fri dec 11)
-  - Try it:
-    1. On the PR preview, log in as Test Admin, make the hall check-in link for Example Session 1 with a close time, and open it on a laptop. The code should change on its own after a short wait, and the countdown should tick down to that time.
-    2. On a phone, scan the hall code as Test Player 1. You should see a points message, and the score should go up.
-    3. Scan again. You should get no new points.
-    4. Try to break it: scan a photo of an old code, then scan after check-in closes. Both should be refused.
 - `photobooth.points`: Jonathan only (ENG-114). The photobooth kiosk scans a player's My Code before the first shot, and the player gets photobooth points after the shot, up to a limit each day. Only the photobooth's own server can ask for points, and it never learns the player's name. An usher can still record a visit for a player whose phone is dead. The kiosk and the photobooth's server are built in the photobooth app's own repos (06 section 2, Photobooth). Until they are, tests stand in for the photobooth's server. (M, hard, backend, due fri jan 15)
   - Try it:
     1. On the photobooth's superadmin page, make a test event with Side Quest switched on, the PR preview's address, and the preview's photobooth key. Open that event's booth link on an iPad. As Test Player 1 on a phone, scan My Code on the kiosk, then take the photos. Test Player 1's score should go up.
@@ -224,7 +219,7 @@ flowchart LR
 
 ## In progress
 
-- None
+- `checkin.hall`: An admin makes a link to a session's hall check-in page and types the time check-in closes. The page shows a check-in code that keeps changing, so a photo of it soon stops working, and a big countdown to that time. A player scans it to check in, and the first players to check in get the most points.
 
 ## Needs a decision
 

@@ -7,6 +7,7 @@ import os
 
 KEY_ENV = "SQ_QR_SIGNING_KEY"  # ARCH-023
 PLAYER_KIND = "P"  # ARCH-020: a player's My Code
+SESSION_KIND = "S"  # ARCH-020: a session check-in code on the hall screen (GAME-020)
 
 
 class SigningKeyMissing(Exception):
