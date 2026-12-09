@@ -7,6 +7,20 @@
   <div class="stack">
     {% if page == "usher" %}
       <h1>usher console.</h1>
+      {# GAME-041: pick the booth once. A plain GET form, so it works without JavaScript (API-007). #}
+      <form class="form booth-picker" method="get" action="/usher">
+        <label for="booth">Booth</label>
+        <span class="select">
+        <select id="booth" name="booth">
+          <option value="">No booth, just find a player</option>
+          {% for b in booths %}
+            <option value="{{ b.id }}"{% if booth and b.id == booth.id %} selected{% endif %}>{{ b.name }}</option>
+          {% endfor %}
+        </select>
+        </span>
+        <button class="button button-secondary" type="submit">Use this booth</button>
+      </form>
+      {% if booth %}<p class="hint">Scanning at {{ booth.name }}. Each player earns points once here.</p>{% endif %}
       {# GAME-112: the same scanner players use (07 section 3). The server checks every code (ARCH-026). #}
       <div class="scanner" data-scanner data-start-on-tap data-format="{{ qr_format }}"
            data-wasm="/static/js/vendor/zxing-wasm-3.1.3-reader.wasm">
@@ -16,9 +30,11 @@
       <p class="scanner-help">Point at a code</p>
       <p class="scan-result" role="status" hidden></p>
       <p role="alert" hidden></p>
-      <form data-scan-form hidden hx-post="/usher/scan" hx-target="[data-scan-outcome]" hx-swap="innerHTML">
+      {# With a booth, a scan records a visit there (GAME-041). Without one, it only finds the player. #}
+      <form data-scan-form hidden hx-post="{{ '/usher/booth' if booth else '/usher/scan' }}" hx-target="[data-scan-outcome]" hx-swap="innerHTML">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="payload">
+        {% if booth %}<input type="hidden" name="booth" value="{{ booth.id }}">{% endif %}
       </form>
       <div data-scan-outcome></div>
       <button class="button" type="button" data-scan-again hidden></button>
@@ -61,6 +77,16 @@
         <a class="tile" href="/admin/churches">
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6M9 5h6"></path><path d="M5 22V12l7-4 7 4v10"></path><path d="M3 22h18"></path><path d="M10 22v-5h4v5"></path></svg>
           <span class="tile-label">Churches</span>
+        </a>
+        {# GAME-041, GAME-110: the booths ushers pick from. #}
+        <a class="tile" href="/admin/booths">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5"></path><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"></path><path d="M5 13v8h14v-8"></path></svg>
+          <span class="tile-label">Booths</span>
+        </a>
+        {# SAFE-010: item numbers only, never where they are hidden. #}
+        <a class="tile" href="/admin/hidden-items">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"></path></svg>
+          <span class="tile-label">Hidden items</span>
         </a>
         {# DEC-063: admins can open usher pages too. #}
         <a class="tile" href="/usher">

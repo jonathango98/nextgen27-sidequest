@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-08 · feat/explore-booths · Claude Opus 5.5 / @OwenTjandra
 
-- What: Claims `explore.booths`: lists of booths and hidden item numbers that admins fill in, never where items are hidden, and an usher records a booth visit so the player gets points once per booth.
+- What: Builds `explore.booths`. Migration 0014 adds `booth` (unique name, ignoring case), `booth_visit` with `UNIQUE (player_id, booth_id)` (DATA-024), and `hidden_item` with a unique positive `item_number` and a trigger so a claimed item never changes (DATA-025). `hidden_item` has no location column (SAFE-010). New `/admin/booths` (add, rename) and `/admin/hidden-items` (add a number, remove an unclaimed one) pages with tiles on the admin console, each change with an audit row (ARCH-050). Booths are never deleted, since visits point to them. The usher console gets a booth picker kept in the address (`/usher?booth=N`). With a booth picked, a scan posts to `POST /usher/booth`, which checks the code on the server (ARCH-026), saves the visit and pays `points.booth_visit` through the one points service in one transaction (GAME-041, AI-041), and refuses a second visit with 409 `ALREADY_DONE` and a paused or off game with 423 (GAME-102). `booth_visit` and `hidden_item` join the retention cleanup, and `booth` is kept (SAFE-014). Claiming hidden items is the `explore.items` piece, and booth questions are `explore.booth-answers`. Preview seed: N/A, the hand test has Test Admin add the booths, and previews already have Test Usher and Test Player 1. Checked at 360px in Chromium and WebKit.
 - Why: Picked through `/pick-task`. Due 2026-12-18 (PRD-054). Unlocks `explore.booth-answers` and `explore.items`.
-- Rule IDs: GAME-110, DATA-024, DATA-025, SAFE-010, GAME-041
-- Status: Started
+- Rule IDs: GAME-041, GAME-110, GAME-112, GAME-102, DATA-024, DATA-025, SAFE-010, SAFE-014, ARCH-026, ARCH-050, AI-013, AI-041, AI-042, AI-044, ENG-108
+- Status: Done
 - PR: #109
 
 ## 2026-12-08 · feat/admin-award-revoke · Claude Opus 5.5 / @jonathango98

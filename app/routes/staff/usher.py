@@ -1,5 +1,6 @@
-"""Usher tools: find a player by name or by scanning My Code (GAME-112, GAME-113, DEC-065).
-GET /usher/players and POST /usher/scan only (API-001).
+"""Usher tools: find a player by name or by scanning My Code (GAME-112, GAME-113, DEC-065), and
+record a booth visit by scanning My Code (GAME-041).
+GET /usher/players, POST /usher/scan, and POST /usher/booth only (API-001).
 """
 
 import sqlite3
@@ -13,7 +14,8 @@ from app.auth.staff import CurrentStaff, require_role
 from app.db import get_db
 from app.forms import read_form
 from app.rendering import templates
-from app.services import players
+from app.services import booths, players
+from app.services.game_state import GAME_NOT_ON_MESSAGES, GameNotOn
 
 # These pages show player names, so a shared phone's browser must not keep a copy.
 NO_STORE = {"Cache-Control": "no-store"}
@@ -73,5 +75,48 @@ def scan_player(request: Request, staff: Usher, conn: Db, form: Form, now: Now):
         request,
         "staff/partials/player_card.html",
         {"picked": picked},
+        headers=NO_STORE,
+    )
+
+
+def _refused(request: Request, status: int, code: str, message: str):
+    return templates.TemplateResponse(
+        request,
+        "partials/error.html",
+        {"error_code": code, "message": message},
+        status_code=status,
+        headers=NO_STORE,
+    )
+
+
+@router.post("/usher/booth", dependencies=[Depends(csrf.require_csrf)])
+def booth_visit(request: Request, staff: Usher, conn: Db, form: Form, now: Now):
+    # GAME-041: one visit per booth, saved with its points. API-002: only the fragment.
+    booth = form.get("booth", "")
+    config = request.app.state.config
+    try:
+        if not (booth.isascii() and booth.isdecimal()):
+            raise booths.BoothRefused(*booths.BOOTH_NOT_FOUND)
+        # ARCH-026: the server checks the code, never trusting the phone that scanned it.
+        public_id = players.public_id_from_scan(
+            form.get("payload", ""), now, config["qr"]
+        )
+        visit = booths.record_visit(
+            conn,
+            booth_id=int(booth),
+            public_id=public_id,
+            staff_id=staff.id,
+            config=config,
+        )
+    except (players.ScanRefused, booths.BoothRefused) as refused:
+        return _refused(request, refused.status, refused.code, refused.message)
+    except GameNotOn as paused:
+        # GAME-102, API-020: booth scans wait until the game is on.
+        code = paused.error_code
+        return _refused(request, 423, code, GAME_NOT_ON_MESSAGES[code])
+    return templates.TemplateResponse(
+        request,
+        "staff/partials/booth_visit.html",
+        {"visit": visit, "picked": players.find(conn, public_id)},
         headers=NO_STORE,
     )
