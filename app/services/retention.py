@@ -26,6 +26,8 @@ DELETE_TABLES = (
     "icebreaker_answer",
     "church_met",
     "connection",
+    "booth_visit",
+    "hidden_item",
     "point_ledger",
     "takeaway",
     "check_in",
@@ -37,6 +39,7 @@ KEEP_ROWS = {"audit_log": "action <> 'retention_cleanup'"}
 
 # Tables that survive, and why. Nothing in them links to a person.
 KEEP_TABLES = {
+    "booth": "the booth names an admin entered, with no link to a player (GAME-041)",
     "church": "the public church list, not personal data",
     "game_state": "the one-row game switch. updated_by is a staff id, not a player (OPS-042)",
     "schema_migration": "bookkeeping for the migration runner",

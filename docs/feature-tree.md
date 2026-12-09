@@ -5,7 +5,7 @@
 
 Every planned piece of work and what it needs first (ENG-105 to ENG-108), grouped by the week it is due (PRD-054). Pieces flow left to right in time: finishing one unlocks the pieces it points to. Run `/pick-task` to claim one.
 
-**Working** 39 · **In progress** 0 · **Ready** 7 · **Waiting** 7 · **Needs decision** 0
+**Working** 40 · **In progress** 0 · **Ready** 8 · **Waiting** 5 · **Needs decision** 0
 
 Colors: green Working, blue In progress, gold Ready, gray Waiting, red dashed Needs decision.
 
@@ -181,9 +181,9 @@ flowchart LR
   classDef ready fill:#fff4d6,stroke:#a87400,stroke-width:3px,color:#14151a
   classDef waiting fill:#f1f0eb,stroke:#c3c0b6,color:#545a66
   classDef decision fill:#fdeeec,stroke:#b42318,stroke-dasharray:4 3,color:#14151a
-  class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,checkin_sessions,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console working
-  class blind_box_handout,checkin_window,explore_booths,photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
-  class blind_box_close_redemption,checkin_hall,explore_booth_answers,explore_items,wrapped_collection,wrapped_save_image,wrapped_stat_cards waiting
+  class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,checkin_sessions,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booths,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console working
+  class blind_box_handout,checkin_window,explore_booth_answers,explore_items,photobooth_points,photobooth_screen,recap_screen,wrapped_cards ready
+  class blind_box_close_redemption,checkin_hall,wrapped_collection,wrapped_save_image,wrapped_stat_cards waiting
 ```
 
 ## Ready now
@@ -194,12 +194,18 @@ flowchart LR
     2. Add Example Session 2 with no start time and press Open check-in. It should open right away.
     3. Press the close button on Example Session 2. It should show closed.
     4. Try to break it: press the buttons as Test Usher. You should be refused.
-- `explore.booths`: Lists of the booths and the hidden item numbers that admins fill in before the event. It never saves where the items are hidden. An usher records that a player visited a booth, and the player gets points, once for each booth. (L, medium, admin-screens, due fri dec 18)
+- `explore.booth-answers`: Some booths ask about the player, like their personality type from a test at the booth. When the usher records the visit, they pick each answer from a list, and the points and answers save together. The player sees their own answers, and an admin can fix a wrong one. (M, medium, admin-screens, due fri dec 18)
   - Try it:
-    1. On the PR preview, log in as Test Admin and add Example Booth A, Example Booth B and a hidden item number. Both lists should show them.
-    2. Look through the page and the form. There should be no spot for where an item is hidden.
-    3. As Test Usher on a phone, scan Test Player 1's My Code at Example Booth A. Test Player 1's score should go up.
-    4. Scan again at Example Booth A. It should be refused with no extra points. Example Booth B should still work.
+    1. On the PR preview, log in as Test Admin, open the booths, and give Example Booth A the example question set. Leave Example Booth B with none.
+    2. As Test Usher on a phone, scan Test Player 1's My Code at Example Booth A. Every question should show a list to pick from, and Save should stay off until each one has an answer.
+    3. Pick the answers and Save. Test Player 1's score should go up.
+    4. As Test Player 1 on a phone, open Quests. Your answers from Example Booth A should be there.
+    5. As Test Usher, scan Test Player 2 at Example Booth B. It should save with no questions.
+    6. As Test Admin, find Test Player 1 and change one booth answer. The new answer should show on Test Player 1's Quests, and the audit log should have a row for the change.
+- `explore.items`: An usher records that a player turned in a hidden item, which only the first player can do. (M, medium, admin-screens, due fri dec 18)
+  - Try it:
+    1. As Test Usher on the PR preview, record test item number 1 for Test Player 1. The score should go up.
+    2. Record the same number for Test Player 2. It should be refused with a clear message.
 - `blind-box.handout`: An usher hands a player a blind box and the game remembers it, so the same box is never given twice. The game does not count how many boxes are left. (L, medium, admin-screens, due fri dec 18)
   - Try it:
     1. On the PR preview, after Test Player 1 reaches a box milestone, log in as Test Usher, scan their code and save the claim.

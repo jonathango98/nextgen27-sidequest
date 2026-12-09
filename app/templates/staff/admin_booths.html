@@ -1,0 +1,51 @@
+{% extends "player/plain.html" %}
+
+{% set role_label = "Admin" %}
+{% set back = ("/admin", "Admin") %}
+
+{% block title %}Booths · Side Quest{% endblock %}
+
+{% block content %}
+  {% set adding = form and not form.get("booth") %}
+  <div class="stack">
+    <h1>booths.</h1>
+    {# GAME-041: ushers pick a booth from this list, and each visit pays once per booth. GAME-045: the game booth is not one. #}
+    <details class="session-edit session-add"{% if adding %} open{% endif %}>
+      <summary class="button button-secondary">Add</summary>
+      <form class="form" method="post" action="/admin/booths">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="card form-card">
+          {% if adding and error_code %}{% include "partials/error.html" %}{% endif %}
+          <label for="add-name">Booth name</label>
+          <input id="add-name" name="name" value="{{ form.get('name', '') if adding else '' }}" maxlength="{{ name_max }}" autocomplete="off" required>
+          <p class="hint">Ushers pick it on the usher page right away. Not the game booth.</p>
+        </div>
+        <button class="button" type="submit">Add booth</button>
+      </form>
+    </details>
+
+    <section class="stack" aria-labelledby="booths-title">
+      {% if error_code and not adding %}{% include "partials/error.html" %}{% endif %}
+      <h2 id="booths-title" class="visually-hidden">Booth list</h2>
+      {% for b in booths %}
+        {% set editing = form.get("booth") == b.id|string %}
+        <article class="card stack" data-booth="{{ b.id }}">
+          <h3>{{ b.name }}</h3>
+          {# Renaming keeps the booth, so its visits and points stay with it. Booths are never deleted. #}
+          <details class="session-edit"{% if editing %} open{% endif %}>
+            <summary class="button button-secondary">Rename</summary>
+            <form class="form" method="post" action="/admin/booths">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="booth" value="{{ b.id }}">
+              <label for="rename-{{ b.id }}">New name</label>
+              <input id="rename-{{ b.id }}" name="name" value="{{ form.get('name', '') if editing else b.name }}" maxlength="{{ name_max }}" autocomplete="off" required>
+              <button class="button button-secondary" type="submit">Save</button>
+            </form>
+          </details>
+        </article>
+      {% else %}
+        <p class="hint">No booths yet.</p>
+      {% endfor %}
+    </section>
+  </div>
+{% endblock %}

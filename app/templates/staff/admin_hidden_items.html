@@ -1,0 +1,54 @@
+{% extends "player/plain.html" %}
+
+{% set role_label = "Admin" %}
+{% set back = ("/admin", "Admin") %}
+
+{% block title %}Hidden items · Side Quest{% endblock %}
+
+{% block content %}
+  {% set adding = form and form.get("action") != "remove" %}
+  <div class="stack">
+    <h1>hidden items.</h1>
+    {# SAFE-010: numbers only. There is no field for where an item is hidden, and never will be. #}
+    <form class="form" method="post" action="/admin/hidden-items">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="add">
+      <div class="card form-card">
+        {% if adding and error_code %}{% include "partials/error.html" %}{% endif %}
+        <label for="add-number">Item number</label>
+        <input id="add-number" name="number" value="{{ form.get('number', '') if adding else '' }}" inputmode="numeric" pattern="[0-9]*" maxlength="{{ number_max|string|length }}" autocomplete="off" required>
+        <p class="hint">Only the number printed on the item. Where it is hidden stays off this app.</p>
+      </div>
+      <button class="button" type="submit">Add number</button>
+    </form>
+
+    {# Remove swaps only this part, picked out of the page with hx-select (API-002). #}
+    <section id="items" class="stack" aria-labelledby="items-title">
+      {% if notice %}<p class="card" role="status">{{ notice }}</p>{% endif %}
+      {% if error_code and not adding %}{% include "partials/error.html" %}{% endif %}
+      <h2 id="items-title">{{ items|length }} {{ "number" if items|length == 1 else "numbers" }}</h2>
+      {% if items %}
+        <ul class="card row-list item-list">
+          {% for item in items %}
+            <li data-item="{{ item.item_number }}">
+              <span class="item-number">Item {{ item.item_number }}</span>
+              {% if item.is_claimed %}
+                {# GAME-043: a turned-in item stays, so it can never be claimed again. #}
+                <span class="chip">Turned in</span>
+              {% else %}
+                <form method="post" action="/admin/hidden-items" hx-post="/admin/hidden-items" hx-target="#items" hx-select="#items" hx-swap="outerHTML" hx-confirm="Remove item {{ item.item_number }} from the list?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="remove">
+                  <input type="hidden" name="item" value="{{ item.id }}">
+                  <button class="button button-secondary" type="submit" aria-label="Remove item {{ item.item_number }}">Remove</button>
+                </form>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="hint">No numbers yet.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}
