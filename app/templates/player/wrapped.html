@@ -3,8 +3,32 @@
 {% block title %}Wrapped · Side Quest{% endblock %}
 
 {% block content %}
-  <h1>wrapped.</h1>
-  {# WRAP-002: shown until an admin unlocks Wrapped. Unlocking comes with the Wrapped feature. #}
-  <p>Your Wrapped unlocks on Sunday.</p>
-  <a class="button button-secondary" href="/">Close</a>
+  {% if not cards %}
+    <h1>wrapped.</h1>
+    {# WRAP-002: until an admin unlocks Wrapped, the server sends only this note, never a card. #}
+    <p>Your Wrapped unlocks on Sunday.</p>
+    <a class="button button-secondary" href="/">Close</a>
+  {% else %}
+    <h1 class="visually-hidden">wrapped.</h1>
+    {# WRAP-010: six cards in order. Without JavaScript they stack down the page (API-007), and
+       #card-2 and so on still jump to a card. wrapped.js turns them into a deck you swipe. #}
+    <section class="wrapped" data-wrapped aria-roledescription="carousel" aria-label="Your Wrapped">
+      <ol class="wrapped-deck" data-deck>
+        {% for card in cards %}
+          <li class="wrapped-card{% if loop.first %} wrapped-card-welcome{% endif %}" id="card-{{ loop.index }}"
+              aria-roledescription="slide" aria-label="{{ loop.index }} of {{ cards | length }}">
+            <h2 class="wrapped-card-title">{{ card.title }}</h2>
+            {% for line in card.lines %}<p>{{ line }}</p>{% endfor %}
+          </li>
+        {% endfor %}
+      </ol>
+      <div class="wrapped-nav" data-nav hidden>
+        <button class="button button-secondary" type="button" data-prev>Back</button>
+        <p class="wrapped-count" data-count aria-live="polite">1 of {{ cards | length }}</p>
+        <button class="button button-secondary" type="button" data-next>Next</button>
+      </div>
+    </section>
+    <a class="button button-secondary" href="/">Close</a>
+    <script src="{{ static_url('js/wrapped.js') }}" defer></script>
+  {% endif %}
 {% endblock %}

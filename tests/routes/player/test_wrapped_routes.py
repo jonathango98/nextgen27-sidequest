@@ -1,0 +1,89 @@
+"""GET /wrapped before and after the unlock (WRAP-002, WRAP-010)."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.auth.current import CurrentPlayer, get_current_player
+from app.db import connect
+from app.main import create_app
+from app.services import wrapped
+from app.services.game_state import set_state
+from tests.conftest import seed_fake_players
+
+FAKE_PLAYER = CurrentPlayer(public_id="testpid01", score=0)  # fake data (ENG-047)
+FAKE_ADMIN_ID = 7
+NOTE = "Your Wrapped unlocks on Sunday."
+
+
+@pytest.fixture
+def db_path(tmp_path):
+    path = tmp_path / "wrapped.db"
+    # testpid02 is Test Player 2, whose name must never show on Test Player 1's Wrapped.
+    seed_fake_players(path, FAKE_PLAYER.public_id, "testpid02")
+    return path
+
+
+@pytest.fixture
+def client(db_path):
+    app = create_app()
+    app.dependency_overrides[get_current_player] = lambda: FAKE_PLAYER
+    with TestClient(app) as c:
+        app.state.db_path = db_path
+        yield c
+
+
+def _unlock(db_path):
+    conn = connect(db_path)
+    wrapped.unlock(conn, FAKE_ADMIN_ID)
+    conn.close()
+
+
+def test_wrap_002_locked_wrapped_shows_only_the_note(client):
+    html = client.get("/wrapped").text
+    assert NOTE in html
+    assert "wrapped-card" not in html
+    assert "NextGen 2027 Wrapped" not in html
+    assert "wrapped.js" not in html
+
+
+def test_wrap_002_typed_card_address_still_shows_only_the_note(client):
+    # The part after # never reaches the server, and ?card= is not a thing: the page is the note.
+    for path in ("/wrapped#card-2", "/wrapped?card=2"):
+        html = client.get(path).text
+        assert NOTE in html
+        assert "People you met" not in html
+
+
+def test_wrap_010_unlocked_wrapped_shows_six_cards_starting_with_welcome(
+    client, db_path
+):
+    _unlock(db_path)
+    html = client.get("/wrapped").text
+    assert NOTE not in html
+    assert html.count('<li class="wrapped-card') == 6
+    welcome = html.index('id="card-1"')
+    assert welcome < html.index('id="card-2"') < html.index('id="card-6"')
+    assert "NextGen 2027 Wrapped" in html
+    assert "Hi, Test." in html
+    assert "wrapped.js" in html
+
+
+def test_wrap_032_cards_name_no_one_else(client, db_path):
+    _unlock(db_path)
+    html = client.get("/wrapped").text
+    assert "Player 2" not in html
+    assert "Player 1" not in html  # first name only, never the last name
+
+
+@pytest.mark.parametrize("state", ["on", "paused", "off"])
+def test_game_108_wrapped_opens_whatever_the_game_state(client, db_path, state):
+    _unlock(db_path)
+    conn = connect(db_path)
+    set_state(conn, state)
+    conn.close()
+    assert "NextGen 2027 Wrapped" in client.get("/wrapped").text
+
+
+def test_wrap_002_logged_out_goes_to_login():
+    response = TestClient(create_app()).get("/wrapped", follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (303, "/login")

@@ -1,0 +1,152 @@
+"""Wrapped in a real browser at 360px (WRAP-002, WRAP-010, UI-055, ENG-045)."""
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from app.config import load_config
+from app.db import connect
+from app.services.staff import create_account
+
+CONFIG = load_config()
+FAKE_PASSWORD = "test password only 1"  # fake data (ENG-047)
+NOTE = "Your Wrapped unlocks on Sunday."
+
+
+@pytest.fixture
+def locked_again(test_db_path):
+    """The test server's database is shared, so Wrapped is locked again for the other tests."""
+    yield
+    conn = connect(test_db_path)
+    conn.execute("UPDATE game_state SET wrapped_unlocked = 0 WHERE id = 1")
+    conn.close()
+
+
+def _fits(page: Page):
+    width = CONFIG["ui"]["min_viewport_px"]  # UI-002
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
+def _problems(page: Page):
+    found = []
+    page.on("console", lambda m: found.append(m.text) if m.type == "error" else None)
+    page.on("pageerror", lambda e: found.append(str(e)))
+    return found
+
+
+def _card(page: Page, n: int):
+    return page.locator(f"#card-{n}")
+
+
+def _settled_on(page: Page, n: int):
+    # The slide takes --motion-enter, so wait until card n sits square in the deck.
+    page.wait_for_function(
+        "n => Math.abs(document.querySelector('#card-' + n).getBoundingClientRect().left"
+        " - document.querySelector('[data-wrapped]').getBoundingClientRect().left) < 1",
+        arg=n,
+    )
+
+
+def _swipe(page: Page, dx: int):
+    box = page.locator("[data-deck]").bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + dx, y, steps=5)
+    page.mouse.up()
+
+
+def test_wrap_002_admin_unlocks_and_player_swipes_the_cards_at_min_width(
+    page: Page, live_server, test_db_path, browser_name, tmp_path, locked_again
+):
+    problems = _problems(page)
+
+    # WRAP-002: locked, the link shows only the note, even at a card's address.
+    page.goto(f"{live_server}/wrapped")
+    expect(page.get_by_text(NOTE)).to_be_visible()
+    _fits(page)
+    page.screenshot(path=tmp_path / "wrapped-locked.png", full_page=True)
+    page.goto(f"{live_server}/wrapped#card-3")
+    expect(page.get_by_text(NOTE)).to_be_visible()
+    expect(page.locator(".wrapped-card")).to_have_count(0)
+
+    # WRAP-002, GAME-110: the admin unlocks it, after a confirm. HTMX swaps the panel.
+    admin = f"test-admin-wrapped-{browser_name}"
+    conn = connect(test_db_path)
+    create_account(conn, admin, FAKE_PASSWORD, "admin")
+    conn.close()
+    page.goto(f"{live_server}/staff/login")
+    page.get_by_label("Username").fill(admin)
+    page.get_by_label("Password").fill(FAKE_PASSWORD)
+    page.get_by_role("button", name="Log in").click()
+    page.wait_for_url(f"{live_server}/admin")
+    panel = page.locator("#wrapped")
+    expect(panel).to_contain_text("Locked.")
+    _fits(page)
+    page.screenshot(path=tmp_path / "admin-wrapped-locked.png", full_page=True)
+    page.once("dialog", lambda dialog: dialog.accept())
+    panel.get_by_role("button", name="Unlock Wrapped").click()
+    expect(page.locator("#wrapped")).to_contain_text("Wrapped is open.")
+    expect(page.get_by_role("button", name="Unlock Wrapped")).to_have_count(0)
+    _fits(page)
+    page.screenshot(path=tmp_path / "admin-wrapped-open.png", full_page=True)
+
+    # WRAP-010: the player lands on the Welcome card.
+    page.goto(f"{live_server}/wrapped")
+    expect(_card(page, 1)).to_contain_text("NextGen 2027 Wrapped")
+    expect(_card(page, 1)).to_contain_text("Hi, Test.")
+    expect(_card(page, 1)).to_be_in_viewport()
+    expect(page.get_by_role("button", name="Back")).to_be_disabled()
+    _fits(page)
+    page.screenshot(path=tmp_path / "wrapped-welcome.png", full_page=True)
+
+    # Swipe left for the next card, right to go back. Next, Back, and the arrow keys work too.
+    _swipe(page, -150)
+    expect(_card(page, 2)).to_be_in_viewport()
+    expect(page.locator("[data-count]")).to_have_text("2 of 6")
+    assert page.evaluate("location.hash") == "#card-2"
+    _swipe(page, 150)
+    expect(page.locator("[data-count]")).to_have_text("1 of 6")
+    page.get_by_role("button", name="Next").click()
+    page.keyboard.press("ArrowRight")
+    expect(page.locator("[data-count]")).to_have_text("3 of 6")
+    _settled_on(page, 3)
+    expect(_card(page, 3)).to_contain_text("Your collection")
+    _fits(page)
+    page.screenshot(path=tmp_path / "wrapped-card-3.png", full_page=True)
+
+    # A reload stays on the same card, and the last card has no Next.
+    page.goto(f"{live_server}/wrapped#card-6")
+    page.reload()
+    expect(page.locator("[data-count]")).to_have_text("6 of 6")
+    expect(page.get_by_role("button", name="Next")).to_be_disabled()
+
+    # The slide uses the --motion-enter token (07 section 2), read from the page, not typed here.
+    duration = page.evaluate(
+        "getComputedStyle(document.querySelector('[data-deck]')).transitionDuration"
+    )
+    token = page.evaluate(
+        "getComputedStyle(document.documentElement).getPropertyValue('--motion-enter').trim()"
+    )
+    assert duration == f"{int(token.removesuffix('ms')) / 1000:g}s"
+    assert problems == []
+
+
+def test_ui_055_reduce_motion_changes_cards_with_no_slide(
+    page: Page, live_server, test_db_path, tmp_path, locked_again
+):
+    conn = connect(test_db_path)
+    conn.execute("UPDATE game_state SET wrapped_unlocked = 1 WHERE id = 1")
+    conn.close()
+    problems = _problems(page)
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(f"{live_server}/wrapped")
+    deck = page.locator("[data-deck]")
+    assert deck.evaluate("d => getComputedStyle(d).transitionDuration") == "0s"
+    page.get_by_role("button", name="Next").click()
+    # With no slide, the card is in place at once: no waiting for an animation.
+    assert page.evaluate(
+        "document.querySelector('#card-2').getBoundingClientRect().left"
+    ) == pytest.approx(page.locator("[data-wrapped]").bounding_box()["x"], abs=1)
+    _fits(page)
+    page.screenshot(path=tmp_path / "wrapped-reduce-motion.png", full_page=True)
+    assert problems == []

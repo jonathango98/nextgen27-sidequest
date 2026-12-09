@@ -1,0 +1,15 @@
+{# WRAP-002, GAME-110: the admin unlocks Wrapped on Sunday right after results. One-way, so it asks first.
+   HTMX swaps this panel in place. The plain form works without JavaScript too (API-007). #}
+<section id="wrapped" class="card stack" aria-labelledby="wrapped-title">
+  <h2 id="wrapped-title">Wrapped</h2>
+  {% if wrapped_unlocked %}
+    <p data-wrapped-status>Wrapped is open. Players can swipe through their cards.</p>
+  {% else %}
+    <p data-wrapped-status>Locked. Players see "Your Wrapped unlocks on Sunday."</p>
+    <p class="hint">Unlock it on Sunday right after the results.</p>
+    <form method="post" action="/admin/wrapped/unlock" hx-post="/admin/wrapped/unlock" hx-target="#wrapped" hx-swap="outerHTML" hx-confirm="Unlock Wrapped for every player? This can't be undone.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="button button-secondary" type="submit">Unlock Wrapped</button>
+    </form>
+  {% endif %}
+</section>
