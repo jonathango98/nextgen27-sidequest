@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Picked through `/pick-task`. Due 2027-01-15 (PRD-054). Unlocks `wrapped.stat-cards`, `wrapped.collection`, and `wrapped.save-image`.
 - Rule IDs: WRAP-002, WRAP-010, UI-055, ENG-101
 - Status: Started
-- PR: draft
+- PR: #116
 
 ## 2026-12-09 · feat/recap-screen · Claude Opus 5.5 / @OwenTjandra
 
