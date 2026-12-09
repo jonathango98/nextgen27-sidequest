@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Picked through `/pick-task`. Due 2027-01-15 (PRD-054). Last piece of the recap feature.
 - Rule IDs: WRAP-020, WRAP-021, WRAP-022, WRAP-012, SAFE-018, DEC-008, UI-044, ENG-101
 - Status: Started
-- PR: draft
+- PR: #117
 
 ## 2026-12-09 · feat/explore-booth-answers · Claude Opus 5.5 / @OwenTjandra
 

@@ -64,7 +64,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
-| `recap.screen` Big-screen takeaway wall and Sunday recap, approved takeaways only and totals with no names | feat/recap-screen | draft | 2026-12-09 | Claude Opus 5.5 / @OwenTjandra |
+| `recap.screen` Big-screen takeaway wall and Sunday recap, approved takeaways only and totals with no names | feat/recap-screen | #117 | 2026-12-09 | Claude Opus 5.5 / @OwenTjandra |
 | `checkin.hall` Hall check-in screen with a changing code and a countdown, earliest players get the most points | feat/checkin-hall | #113 | 2026-12-09 | Claude Opus 5.5 / @marcjason2012 |
 
 ### Planned
