@@ -2,8 +2,8 @@
 
 - Status: Active
 - Owner: Jonathan (@jonathango98)
-- Version: 1.41.0
-- Last updated: 2026-11-21
+- Version: 1.42.0
+- Last updated: 2026-12-07
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -103,6 +103,7 @@ Sources, in order of precedence:
 | DEC-081 | 2026-11-19 | Player pages change with a soft slide (UI-059): the top bar and bottom bar stay still, the old page slides out on tap, and the new page's blocks and list rows slide in one after another by direction, with the Pear pill sliding to the new tab. It is built with CSS cross-page View Transitions and a small inline script, player pages only. All motion runs on the phone. The only network change is conservative prefetch, which fetches a page only once a finger is on its link. A longer animation for the "dynamic" parts was dropped, because each page arrives as one server response, so there is nothing later to wait for. ENG-109's order is waived for `look.motion` only: the piece is added to the tree and built in the same PR | Jonathan found tab changes choppy. He compared three styles in a phone mockup (Blob, Pear wipe, Soft slide) and picked Soft slide, then chose tap feedback with a loading line, conservative prefetch, and list rows that slide in one by one | Jonathan |
 | DEC-082 | 2026-11-19 | Booths can ask questions (GAME-046). Some booths run an activity, like a personality test, and the usher records the result for each player. Each booth has zero or more questions, each with a fixed answer list, picked from a dropdown when the usher records the visit. Every question needs an answer before Save, and the points and answers save together. Question sets live in `game-config.yaml` (`booth_questions`), and an admin picks a booth's set on `/admin/booths`. The real sets come later from Jonathan, checked against SAFE-045. The player sees their own answers on Quests, and admins see them and can fix a wrong one with an audit row. Ushers can't change an answer after Save. New piece `explore.booth-answers` builds it after `explore.booths`. This adds GAME-046, SAFE-045, DATA-033, the BoothAnswer table, `Booth.question_set`, one admin route, and changes GAME-110, GAME-112, the who-sees-what table, `/usher/booth`, `/admin/booths`, and the Quests screen. (DEC-081 is taken by PR #98) | Jonathan's call: booths need a per-player result, the player and admins both see it, and a required answer keeps the data complete | Jonathan (2026-11-19) |
 | DEC-083 | 2026-11-21 | On the favorite verse question, the words of the picked verse show live above "Their answer" in italics, with no translation label, from a new player route, `/bible/verse`. The words are the American Standard Version (1901), which is public domain, bundled in the repo at `app/services/bible_asv.json` with no outside service. The pickers and saved answers keep NIV numbering (WRAP-012). A verse the ASV has no words for shows no text and can still be saved. This adds one route to `06-api-and-screens.md` | Jonathan's call: the NIV text needs a Biblica license and the free NLT API ends 2027-01-01, so a bundled public-domain text is the one that keeps working | Jonathan (PR #101) |
+| DEC-084 | 2026-12-07 | On a PIN reset (SAFE-023, SAFE-044), after the badge check the player types the new PIN twice on the admin's phone, on the admin's player page. It unlocks the account and starts the tries again from 0. There is no reset code and no window where the player's phone may set a PIN | Jonathan's call: no schema change, new route, or config number, and nobody can take the account between the reset and the new PIN. The PIN is still typed only by the player and stored only as a hash (SAFE-021) | Jonathan (PR #107) |
 
 ## 2. Resolved conflicts
 
