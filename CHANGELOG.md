@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Picked by @marcjason2012 after `wrapped.stat-cards`. Due 2027-01-15 (PRD-054). Fills the last empty Wrapped card.
 - Rule IDs: WRAP-012, SAFE-006, ENG-101
 - Status: Started
-- PR: draft
+- PR: #121
 
 ## 2026-12-09 · feat/wrapped-stat-cards · Claude Opus 5.5 / @marcjason2012
 
