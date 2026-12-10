@@ -1743,11 +1743,19 @@ a.menu-item {
   border-radius: var(--radius-card);
   background: var(--color-surface);
   overflow-wrap: anywhere;
+  /* Opening #card-3 on a tall card stops below the sticky top bar, not under it */
+  scroll-margin-top: calc(var(--topbar-height) + var(--space-4));
 }
 
 .wrapped-card p {
   margin: 0;
   font-size: var(--font-size-button);
+}
+
+/* WRAP-012: the top verse's words, in italics like on the icebreaker, a little smaller so a long verse fits */
+.wrapped-card p.wrapped-quote {
+  font-size: var(--font-size-body);
+  font-style: italic;
 }
 
 .wrapped-card-title {

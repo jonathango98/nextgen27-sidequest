@@ -10,16 +10,24 @@ from dataclasses import dataclass
 
 from app.services import (
     audit,
+    bible,
     blind_boxes,
     booths,
     checkins,
+    churches,
     journal,
     leaderboards,
+    players,
     points,
+    recap,
 )
 
 # ARCH-050: the audit action for the unlock.
 AUDIT_ACTION = "wrapped_unlock"
+
+# GAME-019, WRAP-012: the icebreaker categories card 3 counts, keys in icebreaker.categories.
+FOOD = "food"
+COLLECTED = (recap.VERSE, FOOD)
 
 # WRAP-014: the point ledger reasons behind each play style. Manual admin awards, revocations,
 # and undos are in none of them, and neither are joining points, which everyone gets. Reason
@@ -48,6 +56,7 @@ PLAY_STYLES = {
 class Card:
     title: str
     lines: tuple[str, ...] = ()
+    quote: str | None = None  # the top verse's words, shown in italics (card 3)
 
 
 def is_unlocked(conn: sqlite3.Connection) -> bool:
@@ -112,6 +121,9 @@ class Numbers:
     church_average: int | None
     church_played: int | None  # None when wrapped.church_recap is off (WRAP-030)
     church_met: int | None
+    verses_collected: int = 0
+    foods_collected: int = 0
+    top_verse: str | None = None  # like "John 3:16"
 
 
 def _people(conn: sqlite3.Connection, player_id: int) -> tuple[int, int, str | None]:
@@ -181,6 +193,31 @@ def _church_recap(conn: sqlite3.Connection, church_id: int) -> tuple[int, int]:
     return played, met
 
 
+def collection(
+    conn: sqlite3.Connection, player_id: int, categories: list[str]
+) -> tuple[int, int, str | None]:
+    """WRAP-012: verse and food answers this player typed for the people they met, and their
+    top verse. Only answers they typed, so only their own pairs (GAME-015, SAFE-006). The food
+    text is never read, only counted.
+    """
+    counted = [c for c in COLLECTED if c in categories]
+    if not counted:
+        return 0, 0, None
+    marks = ", ".join("?" for _ in counted)
+    found = dict(
+        conn.execute(
+            "SELECT c.question_category, count(*) FROM icebreaker_answer AS a"
+            " JOIN connection AS c ON c.id = a.connection_id"
+            f" WHERE a.typed_by_player_id = ? AND c.question_category IN ({marks})"
+            " GROUP BY c.question_category",
+            (player_id, *counted),
+        ).fetchall()
+    )
+    verses = found.get(recap.VERSE, 0)
+    top = recap.top_verse(conn, typed_by=player_id) if verses else None
+    return verses, found.get(FOOD, 0), top
+
+
 def numbers(conn: sqlite3.Connection, player_id: int, config: dict) -> Numbers:
     """Everything cards 2, 4, 5, and 6 show for this player. Read only (WRAP-001)."""
     me = conn.execute(
@@ -200,8 +237,11 @@ def numbers(conn: sqlite3.Connection, player_id: int, config: dict) -> Numbers:
         " (SELECT count(DISTINCT church_id) FROM player) AS churches,"
         " (SELECT count(*) FROM player) AS players"
     ).fetchone()
-    recap = config["wrapped"]["church_recap"]
-    played, church_met = _church_recap(conn, me["church_id"]) if recap else (None, None)
+    church_recap = config["wrapped"]["church_recap"]
+    played, church_met = (
+        _church_recap(conn, me["church_id"]) if church_recap else (None, None)
+    )
+    verses, foods, top = collection(conn, player_id, config["icebreaker"]["categories"])
     return Numbers(
         people_met=met,
         people_churches=met_churches,
@@ -219,11 +259,14 @@ def numbers(conn: sqlite3.Connection, player_id: int, config: dict) -> Numbers:
         church=me["name"],
         church_average=(
             leaderboards.church_average(conn, config["leaderboard"], me["church_id"])
-            if recap
+            if church_recap
             else None
         ),
         church_played=played,
         church_met=church_met,
+        verses_collected=verses,
+        foods_collected=foods,
+        top_verse=top,
     )
 
 
@@ -240,6 +283,29 @@ def _people_lines(n: Numbers) -> tuple[str, ...]:
         f"You met {people} from {churches}.",
         f"{n.first_friend} was your first new friend.",
     )
+
+
+def verse_words(reference: str) -> str:
+    """The ASV words of a saved verse answer like "John 3:16", or "" (the icebreaker's source)."""
+    book, _, numbers = reference.rpartition(" ")
+    chapter, _, verse = numbers.partition(":")
+    return bible.asv_text(book, chapter, verse)
+
+
+def _collection(n: Numbers) -> tuple[tuple[str, ...], str | None]:
+    # WRAP-012: counts and the top verse. Food answers are counted, never shown.
+    found = []
+    if n.verses_collected:
+        found.append(_count(n.verses_collected, "favorite verse", "favorite verses"))
+    if n.foods_collected:
+        found.append(_count(n.foods_collected, "favorite food", "favorite foods"))
+    if not found:
+        return ("Your collection starts with your next new friend.",), None  # WRAP-031
+    lines = (f"You collected {' and '.join(found)}.",)
+    if n.top_verse is None:
+        return lines, None
+    words = verse_words(n.top_verse)
+    return (*lines, f"Your top verse: {n.top_verse}"), words or None
 
 
 def _journal_lines(n: Numbers) -> tuple[str, ...]:
@@ -289,8 +355,8 @@ def _together_lines(n: Numbers) -> tuple[str, ...]:
 def cards(first_name: str, n: Numbers) -> tuple[Card, ...]:
     """WRAP-010: six cards, in the order of 08 section 2.
 
-    Card 1 greets the player by their own first name only (WRAP-032). Card 3's numbers come
-    with `wrapped.collection`. Every card stays positive (WRAP-031): a zero gets a friendly line.
+    Card 1 greets the player by their own first name only (WRAP-032). Every card stays positive
+    (WRAP-031): a zero gets a friendly line.
     """
     return (
         Card(
@@ -298,8 +364,70 @@ def cards(first_name: str, n: Numbers) -> tuple[Card, ...]:
             (f"Hi, {first_name}.", "Here's how your weekend at NextGen went."),
         ),
         Card("People you met", _people_lines(n)),  # WRAP-011
-        Card("Your collection"),  # WRAP-012
+        Card("Your collection", *_collection(n)),  # WRAP-012
         Card("Your journal", _journal_lines(n)),  # WRAP-013
         Card("Your play style", _style_lines(n)),  # WRAP-014, WRAP-015
         Card("Together we made", _together_lines(n)),  # WRAP-016, WRAP-030
     )
+
+
+# ENG-113, AI-047: a fake player a PR preview adds, who can log in with the preview PIN, with verse
+# and food answers already typed for the recap's fake players, so card 3 can be checked without
+# waiting for the random verse question. "John 3:16" comes up most. No points are given, so no
+# board changes. Test Players 1 and 2 stay unconnected for the scan pieces.
+PREVIEW_COLLECTOR = ("Test", "Player 8")
+# (the friend's last name, the question, what Test Player 8 typed for them)
+PREVIEW_ANSWERS = (
+    ("Recap 1", recap.VERSE, "John 3:16"),
+    ("Recap 2", recap.VERSE, "Romans 8:28"),
+    ("Recap 3", recap.VERSE, "John 3:16"),
+    ("Player 7", FOOD, "Example food A"),
+)
+
+
+def seed_preview(conn: sqlite3.Connection, config: dict) -> int:
+    """Adds Test Player 8 and their typed answers once. Returns answers added."""
+    players.seed_preview_player(
+        conn, config, PREVIEW_COLLECTOR, churches.EXAMPLE_CHURCHES[0]
+    )
+    me = conn.execute(
+        "SELECT id, church_id FROM player WHERE first_name = ? AND last_name = ?",
+        PREVIEW_COLLECTOR,
+    ).fetchone()
+    if me is None:
+        return 0  # no preview PIN set
+    added = 0
+    for last_name, category, text in PREVIEW_ANSWERS:
+        friend = conn.execute(
+            "SELECT id, church_id FROM player WHERE first_name = 'Test' AND last_name = ?",
+            (last_name,),
+        ).fetchone()
+        if friend is None:
+            continue
+        low, high = sorted((me["id"], friend["id"]))
+        if conn.execute(
+            "SELECT 1 FROM connection WHERE player_low_id = ? AND player_high_id = ?",
+            (low, high),
+        ).fetchone():
+            continue  # already there from an earlier start
+        connection_id = conn.execute(
+            "INSERT INTO connection"
+            " (player_low_id, player_high_id, scanner_id, question_category, is_same_church)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (
+                low,
+                high,
+                me["id"],
+                category,
+                int(me["church_id"] == friend["church_id"]),
+            ),
+        ).lastrowid
+        # GAME-015: Test Player 8 typed the friend's answer.
+        conn.execute(
+            "INSERT INTO icebreaker_answer"
+            " (connection_id, about_player_id, typed_by_player_id, answer_text)"
+            " VALUES (?, ?, ?, ?)",
+            (connection_id, friend["id"], me["id"], text),
+        )
+        added += 1
+    return added

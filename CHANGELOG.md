@@ -22,10 +22,10 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-09 · feat/wrapped-collection · Claude Opus 5.5 / @marcjason2012
 
-- What: Started `wrapped.collection`: Wrapped card 3 counts the favorite verse and food answers the player typed for the people they met, and shows their top verse, using only the player's own pairs.
-- Why: Picked by @marcjason2012 after `wrapped.stat-cards`. Due 2027-01-15 (PRD-054). Fills the last empty Wrapped card.
-- Rule IDs: WRAP-012, SAFE-006, ENG-101
-- Status: Started
+- What: Built `wrapped.collection`. `wrapped.collection()` counts the `verse` and `food` icebreaker answers the player typed for their own connections, and finds their top verse with `recap.top_verse(typed_by=...)`: the one that came up most, a tie going to the one collected first (WRAP-012, GAME-015, SAFE-006). Food text is never read. Card 3 shows the counts, the top verse, and its words in italics from the same ASV text as the icebreaker, or a friendly line when empty (WRAP-031). PR previews add Test Player 8, who logs in with the preview PIN and has three verse answers ("John 3:16" twice) and one food answer already typed, with no points beyond joining, so card 3 can be checked without waiting for the random verse question (ENG-113, AI-047). Also fixed: opening a tall Wrapped card by its address hid its title under the sticky top bar. Checked at 360px in Chromium and WebKit with Esther 8:9, the longest verse.
+- Why: Picked by @marcjason2012. Due 2027-01-15 (PRD-054). Fills the last empty Wrapped card.
+- Rule IDs: WRAP-012, WRAP-031, WRAP-032, GAME-015, SAFE-006, ENG-113, AI-013, AI-042, AI-044, AI-047
+- Status: Done
 - PR: #121
 
 ## 2026-12-09 · feat/wrapped-stat-cards · Claude Opus 5.5 / @marcjason2012

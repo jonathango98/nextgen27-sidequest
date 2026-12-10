@@ -19,6 +19,8 @@
               aria-roledescription="slide" aria-label="{{ loop.index }} of {{ cards | length }}">
             <h2 class="wrapped-card-title">{{ card.title }}</h2>
             {% for line in card.lines %}<p>{{ line }}</p>{% endfor %}
+            {# WRAP-012: the top verse's words, from the same Bible text as the icebreaker. #}
+            {% if card.quote %}<p class="wrapped-quote">{{ card.quote }}</p>{% endif %}
           </li>
         {% endfor %}
       </ol>
