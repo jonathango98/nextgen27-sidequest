@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-09 · feat/wrapped-collection · Claude Opus 5.5 / @marcjason2012
+
+- What: Started `wrapped.collection`: Wrapped card 3 counts the favorite verse and food answers the player typed for the people they met, and shows their top verse, using only the player's own pairs.
+- Why: Picked by @marcjason2012 after `wrapped.stat-cards`. Due 2027-01-15 (PRD-054). Fills the last empty Wrapped card.
+- Rule IDs: WRAP-012, SAFE-006, ENG-101
+- Status: Started
+- PR: draft
+
 ## 2026-12-09 · feat/wrapped-stat-cards · Claude Opus 5.5 / @marcjason2012
 
 - What: Built `wrapped.stat-cards`. `wrapped.numbers()` reads, without saving anything (WRAP-001): people met, their churches, and the first friend's first name (WRAP-011, GAME-013), takeaway and session counts without ever reading the text (WRAP-013, DEC-072), play style from the ledger reasons behind Connect, Explore, and Sessions, skipping joining and manual admin entries, with ties in `wrapped.play_style_tie_order` (WRAP-014, WRAP-017), blind boxes earned from score (WRAP-015, GAME-070), and event totals that name nobody (WRAP-016). With `wrapped.church_recap` on, card 6 adds the church's average from the new `leaderboards.church_average()`, the same shrunk average as the main screen, left out while the church has no active players (GAME-081, GAME-082, GAME-089), and how many active players from the church played and how many other churches they met (WRAP-030). Cards 2, 4, 5, and 6 show these. A zero gets a friendly line instead (WRAP-031). Fixed a `wrapped.cards` bug: opening `/wrapped#card-4` in Safari scrolled the deck to that card and the slide moved it again, so another card showed. The deck is now `overflow: clip` and the script resets any sideways scroll. Checked at 360px in Chromium and WebKit.
