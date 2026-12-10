@@ -87,3 +87,32 @@ def test_game_108_wrapped_opens_whatever_the_game_state(client, db_path, state):
 def test_wrap_002_logged_out_goes_to_login():
     response = TestClient(create_app()).get("/wrapped", follow_redirects=False)
     assert (response.status_code, response.headers["location"]) == (303, "/login")
+
+
+def test_wrap_013_page_shows_journal_counts_never_the_words(client, db_path):
+    words = "Example takeaway words that stay private on Wrapped"
+    conn = connect(db_path)
+    conn.execute(
+        "INSERT INTO session (public_id, title) VALUES ('pub-s1', 'Example Session 1')"
+    )
+    conn.execute(
+        "INSERT INTO takeaway (player_id, session_id, text)"
+        " SELECT p.id, s.id, ? FROM player p, session s WHERE p.public_id = ?",
+        (words, FAKE_PLAYER.public_id),
+    )
+    conn.close()
+    _unlock(db_path)
+    html = client.get("/wrapped").text
+    assert "You wrote 1 takeaway for 1 session." in html
+    assert words not in html
+
+
+def test_wrap_031_new_player_page_has_friendly_cards(client, db_path):
+    _unlock(db_path)
+    html = client.get("/wrapped").text
+    assert "Your first new friend is still out there." in html
+    assert "Your play style is still taking shape." in html
+    # Card 6 with nobody active yet: who took part, and no church average (GAME-082).
+    assert "1 church and 2 players took part." in html
+    assert "average" not in html
+    assert "Player 2" not in html

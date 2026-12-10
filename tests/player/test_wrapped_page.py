@@ -150,3 +150,34 @@ def test_ui_055_reduce_motion_changes_cards_with_no_slide(
     _fits(page)
     page.screenshot(path=tmp_path / "wrapped-reduce-motion.png", full_page=True)
     assert problems == []
+
+
+def test_wrap_010_stat_cards_show_the_players_numbers_at_min_width(
+    page: Page, live_server, test_db_path, browser_name, tmp_path, locked_again
+):
+    # The test server's Test Player 1 met Test Player 2 first (connection 1, tests/player/conftest.py).
+    # Other browser tests share this database and may add friends, so count what is there.
+    conn = connect(test_db_path)
+    conn.execute("UPDATE game_state SET wrapped_unlocked = 1 WHERE id = 1")
+    met = conn.execute(
+        "SELECT count(*) FROM connection c JOIN player p ON p.public_id = 'testpid01'"
+        " WHERE p.id IN (c.player_low_id, c.player_high_id)"
+    ).fetchone()[0]
+    conn.close()
+    problems = _problems(page)
+    page.goto(f"{live_server}/wrapped#card-2")
+    expect(page.locator("[data-count]")).to_have_text("2 of 6")
+    people = "1 person" if met == 1 else f"{met} people"
+    expect(_card(page, 2)).to_contain_text(f"You met {people} from ")
+    expect(_card(page, 2)).to_contain_text("Test was your first new friend.")
+    for n in (2, 4, 5, 6):
+        page.goto(f"{live_server}/wrapped#card-{n}")
+        page.reload()
+        _settled_on(page, n)
+        # WRAP-031: every card says something, and never a zero or a blank.
+        text = _card(page, n).inner_text()
+        assert text.count("\n") >= 1, text
+        assert " 0 " not in text and "None" not in text, text
+        _fits(page)
+        page.screenshot(path=tmp_path / f"wrapped-{browser_name}-card-{n}.png")
+    assert problems == []

@@ -5,7 +5,7 @@
 
 Every planned piece of work and what it needs first (ENG-105 to ENG-108), grouped by the week it is due (PRD-054). Pieces flow left to right in time: finishing one unlocks the pieces it points to. Run `/pick-task` to claim one.
 
-**Working** 47 · **In progress** 1 · **Ready** 5 · **Waiting** 0 · **Needs decision** 0
+**Working** 48 · **In progress** 1 · **Ready** 4 · **Waiting** 0 · **Needs decision** 0
 
 Colors: green Working, blue In progress, gold Ready, gray Waiting, red dashed Needs decision.
 
@@ -181,9 +181,9 @@ flowchart LR
   classDef ready fill:#fff4d6,stroke:#a87400,stroke-width:3px,color:#14151a
   classDef waiting fill:#f1f0eb,stroke:#c3c0b6,color:#545a66
   classDef decision fill:#fdeeec,stroke:#b42318,stroke-dasharray:4 3,color:#14151a
-  class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_close_redemption,blind_box_handout,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booth_answers,explore_booths,explore_items,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,recap_screen,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console,wrapped_cards working
+  class admin_audit_view,admin_award_revoke,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_close_redemption,blind_box_handout,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booth_answers,explore_booths,explore_items,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,recap_screen,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console,wrapped_cards,wrapped_stat_cards working
   class checkin_hall in_progress
-  class photobooth_points,photobooth_screen,wrapped_collection,wrapped_save_image,wrapped_stat_cards ready
+  class photobooth_points,photobooth_screen,wrapped_collection,wrapped_save_image ready
 ```
 
 ## Ready now
@@ -201,14 +201,6 @@ flowchart LR
     2. On the test photobooth's admin page, approve one photo. Within a minute it should show up in the view. A photo you didn't approve should never show.
     3. Remove the slideshow link from the preview's Railway variables. The photobooth view should say coming soon, and the other views should keep taking turns.
     4. Look through the database and the server files. No photo should be saved anywhere.
-- `wrapped.stat-cards`: Four more Wrapped cards: how many people you met, how many takeaways you wrote and for how many sessions (never your words), your play style like Connector or Explorer with how many blind boxes you earned, and how many people from other churches you met with how your church is doing. (L, medium, player-app, due fri jan 15)
-  - Try it:
-    1. On the PR preview, connect Test Player 1 from Example Church A with Test Player 2 from Example Church B, and write a takeaway as Test Player 1.
-    2. Open Wrapped on Test Player 1's phone. The people card should say you met one person. Scan the same person again, and it should not go up.
-    3. The journal card should show your counts and none of your words.
-    4. The play style card should name the connection style.
-    5. The together card should count the cross-church connection and show the church number.
-    6. Try to break it: open Wrapped as a brand new test player with no points. Every card should open with something friendly and no errors.
 - `wrapped.collection`: A card showing the Bible verses and food answers you collected from the people you met. It shows the verse that came up most, and never shows anyone else's private answers. (M, hard, player-app, due fri jan 15)
   - Try it:
     1. Make two connections for Test Player 1 where each friend's verse is typed in, using the same verse once and a different verse once.
