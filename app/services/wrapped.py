@@ -54,9 +54,18 @@ PLAY_STYLES = {
 
 @dataclass(frozen=True)
 class Card:
+    """One Wrapped card.
+
+    `lines` show on the player's own screen. `image_lines` are the only words the saved picture
+    gets besides the title (WRAP-032, wrapped_image.py): the player's own first name, their own
+    numbers, and the card 6 church totals. Never another person's name (like the first friend on
+    card 2) or the top verse text (card 3). Those go in `lines` only.
+    """
+
     title: str
     lines: tuple[str, ...] = ()
     quote: str | None = None  # the top verse's words, shown in italics (card 3)
+    image_lines: tuple[str, ...] = ()
 
 
 def is_unlocked(conn: sqlite3.Connection) -> bool:
@@ -358,16 +367,18 @@ def cards(first_name: str, n: Numbers) -> tuple[Card, ...]:
     Card 1 greets the player by their own first name only (WRAP-032). Every card stays positive
     (WRAP-031): a zero gets a friendly line.
     """
+    welcome = (f"Hi, {first_name}.", "Here's how your weekend at NextGen went.")
+    people, (found, quote) = _people_lines(n), _collection(n)
+    journal, style, together = _journal_lines(n), _style_lines(n), _together_lines(n)
     return (
-        Card(
-            "NextGen 2027 Wrapped",
-            (f"Hi, {first_name}.", "Here's how your weekend at NextGen went."),
-        ),
-        Card("People you met", _people_lines(n)),  # WRAP-011
-        Card("Your collection", *_collection(n)),  # WRAP-012
-        Card("Your journal", _journal_lines(n)),  # WRAP-013
-        Card("Your play style", _style_lines(n)),  # WRAP-014, WRAP-015
-        Card("Together we made", _together_lines(n)),  # WRAP-016, WRAP-030
+        # WRAP-032: the picture gets the player's own first name and numbers and the card 6
+        # totals. The first friend's name (card 2) and the top verse (card 3) stay on screen only.
+        Card("NextGen 2027 Wrapped", welcome, image_lines=welcome),
+        Card("People you met", people, image_lines=people[:1]),  # WRAP-011
+        Card("Your collection", found, quote, image_lines=found[:1]),  # WRAP-012
+        Card("Your journal", journal, image_lines=journal),  # WRAP-013
+        Card("Your play style", style, image_lines=style),  # WRAP-014, WRAP-015
+        Card("Together we made", together, image_lines=together),  # WRAP-016, WRAP-030
     )
 
 

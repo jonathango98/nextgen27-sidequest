@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-09 · feat/wrapped-save-image · Claude Opus 5.5 / @OwenTjandra
+
+- What: Building `wrapped.save-image`. Done so far (part 1): adds Pillow 13.0.0, pinned in `pyproject.toml` and both requirements files, because WRAP-033 and DEC-048 say the server makes the Save as image file with Pillow (AI-021). Each Wrapped `Card` gets `image_lines`, the only words the picture gets besides the title: the player's own first name, own numbers, and card 6 church totals, never another person's name or the top verse text (WRAP-032). With the stat cards from #120 and #121 merged in, every card fills them: card 2 leaves out the first friend's name, card 3 keeps the counts and leaves out the top verse, and card 6 keeps the church totals (DEC-053). New `app/services/wrapped_image.py` draws a 1080x1920 PNG from only a card's title and image lines, with the main screen colors read from tokens.css (UI-001), the same Outfit and Inter font files the pages use, and the white K mark. It never reads the database. Still to come (part 2): the download route and the Save as image button, once Jonathan answers the route proposal on #119 (API-001, AI-050). No page changes yet, so no browser check.
+- Why: Picked through `/pick-task`. Due 2027-01-15 (PRD-054). Needs Jonathan first for part 2: the route that hands the picture to the phone is not in `06-api-and-screens.md` yet.
+- Rule IDs: WRAP-032, WRAP-033, DEC-048, API-001, UI-001, AI-021, AI-042, AI-050, ENG-101
+- Status: In progress
+- PR: #118
+
 ## 2026-12-09 · feat/wrapped-collection · Claude Opus 5.5 / @marcjason2012
 
 - What: Built `wrapped.collection`. `wrapped.collection()` counts the `verse` and `food` icebreaker answers the player typed for their own connections, and finds their top verse with `recap.top_verse(typed_by=...)`: the one that came up most, a tie going to the one collected first (WRAP-012, GAME-015, SAFE-006). Food text is never read. Card 3 shows the counts, the top verse, and its words in italics from the same ASV text as the icebreaker, or a friendly line when empty (WRAP-031). PR previews add Test Player 8, who logs in with the preview PIN and has three verse answers ("John 3:16" twice) and one food answer already typed, with no points beyond joining, so card 3 can be checked without waiting for the random verse question (ENG-113, AI-047). Also fixed: opening a tall Wrapped card by its address hid its title under the sticky top bar. Checked at 360px in Chromium and WebKit with Esther 8:9, the longest verse.
