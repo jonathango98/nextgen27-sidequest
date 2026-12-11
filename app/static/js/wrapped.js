@@ -23,6 +23,8 @@
 
     function show(index, keepAddress) {
       current = Math.min(Math.max(index, 0), cards.length - 1);
+      // Phones without overflow: clip may scroll the deck to a #card-N address. Only the slide moves it.
+      root.scrollLeft = 0;
       deck.style.setProperty("--wrapped-index", current);
       cards.forEach(function (card, i) {
         var away = i !== current;

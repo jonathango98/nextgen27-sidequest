@@ -5,6 +5,7 @@ from playwright.sync_api import Page, expect
 
 from app.config import load_config
 from app.db import connect
+from app.services import wrapped
 from app.services.staff import create_account
 
 CONFIG = load_config()
@@ -149,4 +150,121 @@ def test_ui_055_reduce_motion_changes_cards_with_no_slide(
     ) == pytest.approx(page.locator("[data-wrapped]").bounding_box()["x"], abs=1)
     _fits(page)
     page.screenshot(path=tmp_path / "wrapped-reduce-motion.png", full_page=True)
+    assert problems == []
+
+
+def test_wrap_010_stat_cards_show_the_players_numbers_at_min_width(
+    page: Page, live_server, test_db_path, browser_name, tmp_path, locked_again
+):
+    # The test server's Test Player 1 met Test Player 2 first (connection 1, tests/player/conftest.py).
+    # Other browser tests share this database and may add friends, so count what is there.
+    conn = connect(test_db_path)
+    conn.execute("UPDATE game_state SET wrapped_unlocked = 1 WHERE id = 1")
+    met = conn.execute(
+        "SELECT count(*) FROM connection c JOIN player p ON p.public_id = 'testpid01'"
+        " WHERE p.id IN (c.player_low_id, c.player_high_id)"
+    ).fetchone()[0]
+    conn.close()
+    problems = _problems(page)
+    page.goto(f"{live_server}/wrapped#card-2")
+    expect(page.locator("[data-count]")).to_have_text("2 of 6")
+    people = "1 person" if met == 1 else f"{met} people"
+    expect(_card(page, 2)).to_contain_text(f"You met {people} from ")
+    expect(_card(page, 2)).to_contain_text("Test was your first new friend.")
+    for n in (2, 4, 5, 6):
+        page.goto(f"{live_server}/wrapped#card-{n}")
+        page.reload()
+        _settled_on(page, n)
+        # WRAP-031: every card says something, and never a zero or a blank.
+        text = _card(page, n).inner_text()
+        assert text.count("\n") >= 1, text
+        assert " 0 " not in text and "None" not in text, text
+        _fits(page)
+        page.screenshot(path=tmp_path / f"wrapped-{browser_name}-card-{n}.png")
+    assert problems == []
+
+
+@pytest.fixture
+def longest_verse(test_db_path):
+    """Test Player 1 typed Esther 8:9, the longest verse in the Bible, for two new friends.
+
+    The friends are made here and removed after, so no other test's pairs get in the way, and two
+    answers make it the top verse even if other tests added one verse each.
+    """
+    conn = connect(test_db_path)
+    me, church = conn.execute(
+        "SELECT id, church_id FROM player WHERE public_id = 'testpid01'"
+    ).fetchone()
+    friends = []
+    for n in (1, 2):
+        friend = conn.execute(
+            "INSERT INTO player (public_id, first_name, last_name, church_id, is_under_18,"
+            " pin_hash) VALUES (?, 'Test', ?, ?, 0, 'not-a-real-hash')",
+            (f"testverse{n}", f"Verse Friend {n}", church),
+        ).lastrowid
+        low, high = sorted((me, friend))
+        connection_id = conn.execute(
+            "INSERT INTO connection"
+            " (player_low_id, player_high_id, scanner_id, question_category, is_same_church)"
+            " VALUES (?, ?, ?, 'verse', 1)",
+            (low, high, me),
+        ).lastrowid
+        conn.execute(
+            "INSERT INTO icebreaker_answer"
+            " (connection_id, about_player_id, typed_by_player_id, answer_text)"
+            " VALUES (?, ?, ?, 'Esther 8:9')",
+            (connection_id, friend, me),
+        )
+        friends.append((friend, connection_id))
+    conn.close()
+    yield me
+    conn = connect(test_db_path)
+    for friend, connection_id in friends:
+        conn.execute(
+            "DELETE FROM icebreaker_answer WHERE connection_id = ?", (connection_id,)
+        )
+        conn.execute("DELETE FROM connection WHERE id = ?", (connection_id,))
+        conn.execute("DELETE FROM player WHERE id = ?", (friend,))
+    conn.close()
+
+
+def test_wrap_012_collection_card_fits_the_longest_verse_at_min_width(
+    page: Page,
+    live_server,
+    test_db_path,
+    browser_name,
+    tmp_path,
+    locked_again,
+    longest_verse,
+):
+    conn = connect(test_db_path)
+    conn.execute("UPDATE game_state SET wrapped_unlocked = 1 WHERE id = 1")
+    conn.close()
+    problems = _problems(page)
+    page.goto(f"{live_server}/wrapped#card-3")
+    _settled_on(page, 3)
+    card = _card(page, 3)
+    # Other browser tests share this database, so the counts come from it (WRAP-012).
+    conn = connect(test_db_path)
+    verses, _, top = wrapped.collection(
+        conn, longest_verse, CONFIG["icebreaker"]["categories"]
+    )
+    conn.close()
+    assert top == "Esther 8:9" and verses >= 2
+    expect(card).to_contain_text(f"You collected {verses} favorite verses")
+    expect(card).to_contain_text(f"Your top verse: {top}")
+    quote = card.locator(".wrapped-quote")
+    expect(quote).to_be_visible()
+    assert quote.evaluate("q => getComputedStyle(q).fontStyle") == "italic"
+    # The title is not hidden under the sticky top bar after the jump to #card-3.
+    bar = page.locator(".top-bar").bounding_box()
+    title = card.get_by_role("heading", name="Your collection").bounding_box()
+    assert title["y"] >= bar["y"] + bar["height"]
+    # Nothing of the card spills past its border or off the screen.
+    box, inner = card.bounding_box(), quote.bounding_box()
+    assert inner["y"] + inner["height"] <= box["y"] + box["height"]
+    _fits(page)
+    page.screenshot(
+        path=tmp_path / f"wrapped-{browser_name}-collection.png", full_page=True
+    )
     assert problems == []

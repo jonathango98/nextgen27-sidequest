@@ -151,6 +151,27 @@ def shown(score: Fraction) -> int:
     return math.floor(score + Fraction(1, 2))
 
 
+def church_average(conn: sqlite3.Connection, cfg: dict, church_id: int) -> int | None:
+    """One church's shown score, the same number as on the main screen (GAME-081, GAME-089).
+
+    For Wrapped card 6 (WRAP-016). None while the church has fewer active players than
+    church_min_players, since then it has no score on the board either (GAME-082).
+    """
+    check_config(cfg)
+    rows = conn.execute(
+        "SELECT p.church_id, t.score"
+        f" FROM ({_TOTALS}) t JOIN player p ON p.id = t.player_id"
+        " WHERE t.earned > 0",
+        (points.JOIN_REASON,),
+    ).fetchall()
+    mine = [r["score"] for r in rows if r["church_id"] == church_id]
+    if len(mine) < max(cfg["church_min_players"], 1):
+        return None
+    average = Fraction(sum(r["score"] for r in rows), len(rows))
+    k = cfg["church_score_prior_players"]
+    return shown(church_score(sum(mine), len(mine), k, average))
+
+
 def top_churches(conn: sqlite3.Connection, cfg: dict) -> list[ChurchRow]:
     """Churches by shrunk average over active players, at most main_screen_top_n rows.
 

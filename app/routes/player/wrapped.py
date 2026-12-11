@@ -24,7 +24,10 @@ def wrapped(request: Request, player: Player, conn: Db):
     if wrapped_service.is_unlocked(conn):
         # SAFE-004: the player's own first name only (WRAP-032).
         me = conn.execute(
-            "SELECT first_name FROM player WHERE public_id = ?", (player.public_id,)
+            "SELECT id, first_name FROM player WHERE public_id = ?",
+            (player.public_id,),
         ).fetchone()
-        cards = wrapped_service.cards(me["first_name"])
+        # WRAP-010: the player's own numbers and totals that name nobody (WRAP-016).
+        numbers = wrapped_service.numbers(conn, me["id"], request.app.state.config)
+        cards = wrapped_service.cards(me["first_name"], numbers)
     return templates.TemplateResponse(request, "player/wrapped.html", {"cards": cards})
