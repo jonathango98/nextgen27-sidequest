@@ -116,3 +116,43 @@ def test_wrap_031_new_player_page_has_friendly_cards(client, db_path):
     assert "1 church and 2 players took part." in html
     assert "average" not in html
     assert "Player 2" not in html
+
+
+def test_wrap_012_page_shows_top_verse_and_never_food_text(client, db_path):
+    food = "Example food answer that stays private"
+    conn = connect(db_path)
+    # A third fake player, so Test Player 1 has two friends: one verse pair, one food pair.
+    conn.execute(
+        "INSERT INTO player (public_id, first_name, last_name, church_id, is_under_18,"
+        " pin_hash) SELECT 'testpid03', 'Test', 'Player 3', church_id, 0,"
+        " 'not-a-real-hash' FROM player WHERE public_id = 'testpid02'"
+    )
+    me = conn.execute(
+        "SELECT id FROM player WHERE public_id = ?", (FAKE_PLAYER.public_id,)
+    ).fetchone()[0]
+    for friend_public_id, category, text in (
+        ("testpid02", "verse", "John 3:16"),
+        ("testpid03", "food", food),
+    ):
+        friend = conn.execute(
+            "SELECT id FROM player WHERE public_id = ?", (friend_public_id,)
+        ).fetchone()[0]
+        low, high = sorted((me, friend))
+        connection_id = conn.execute(
+            "INSERT INTO connection (player_low_id, player_high_id, scanner_id,"
+            " question_category, is_same_church) VALUES (?, ?, ?, ?, 1)",
+            (low, high, me, category),
+        ).lastrowid
+        # GAME-015: Test Player 1 typed the friend's answer.
+        conn.execute(
+            "INSERT INTO icebreaker_answer (connection_id, about_player_id,"
+            " typed_by_player_id, answer_text) VALUES (?, ?, ?, ?)",
+            (connection_id, friend, me, text),
+        )
+    conn.close()
+    _unlock(db_path)
+    html = client.get("/wrapped").text
+    assert "You collected 1 favorite verse and 1 favorite food." in html
+    assert "Your top verse: John 3:16" in html
+    assert 'class="wrapped-quote"' in html
+    assert food not in html

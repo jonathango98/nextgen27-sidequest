@@ -54,6 +54,7 @@ from app.services import (
     staff,
 )
 from app.services import journal as journal_service
+from app.services import wrapped as wrapped_service
 from app.services.game_state import GAME_NOT_ON_MESSAGES, GameNotOn
 
 log = logging.getLogger(__name__)
@@ -81,6 +82,7 @@ async def lifespan(app: FastAPI):
             journal_service.seed_preview(conn, sessions.PREVIEW_ENDED_SESSION)
             booths.seed_preview(conn)
             recap.seed_preview(conn)
+            wrapped_service.seed_preview(conn, app.state.config)
     finally:
         conn.close()
     yield

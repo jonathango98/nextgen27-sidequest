@@ -8,7 +8,7 @@ import pytest
 
 from app.config import load_config
 from app.db import connect
-from app.services import leaderboards, wrapped
+from app.services import leaderboards, recap, wrapped
 from app.services.game_state import set_state
 from tests.conftest import seed_fake_players
 
@@ -319,3 +319,115 @@ def test_wrap_031_new_player_gets_friendly_cards(conn, ids):
     assert "Your play style is still taking shape." in lines
     assert not any(line.startswith("0 ") or " 0 " in line for line in lines)
     assert not any("None" in line for line in lines)
+
+
+def _answer(conn, ids, typer, friend, category, text):
+    """A connection between typer and friend on `category`, with typer's typed answer (GAME-015)."""
+    low, high = sorted((ids[typer], ids[friend]))
+    row = conn.execute(
+        "SELECT id FROM connection WHERE player_low_id = ? AND player_high_id = ?",
+        (low, high),
+    ).fetchone()
+    if row is None:
+        connection_id = conn.execute(
+            "INSERT INTO connection"
+            " (player_low_id, player_high_id, scanner_id, question_category, is_same_church)"
+            " VALUES (?, ?, ?, ?, 0)",
+            (low, high, ids[typer], category),
+        ).lastrowid
+    else:
+        connection_id = row["id"]
+    conn.execute(
+        "INSERT INTO icebreaker_answer"
+        " (connection_id, about_player_id, typed_by_player_id, answer_text)"
+        " VALUES (?, ?, ?, ?)",
+        (connection_id, ids[friend], ids[typer], text),
+    )
+
+
+def _collection_card(conn, ids, player="testpid01"):
+    return wrapped.cards("Test", _numbers(conn, ids, player))[2]
+
+
+def test_wrap_012_collection_counts_verses_and_foods_i_typed(conn, ids):
+    _answer(conn, ids, "testpid01", "testpid02", "verse", "John 3:16")
+    _answer(conn, ids, "testpid01", "testpid03", "food", "Example food A")
+    _answer(
+        conn, ids, "testpid01", "testpid04", "game", "Example game A"
+    )  # not counted
+    card = _collection_card(conn, ids)
+    assert card.lines[0] == "You collected 1 favorite verse and 1 favorite food."
+    assert card.lines[1] == "Your top verse: John 3:16"
+
+
+def test_wrap_012_top_verse_is_the_one_that_came_up_most(conn, ids):
+    _answer(conn, ids, "testpid01", "testpid02", "verse", "Romans 8:28")
+    _answer(conn, ids, "testpid01", "testpid03", "verse", "John 3:16")
+    _answer(conn, ids, "testpid01", "testpid04", "verse", "John 3:16")
+    n = _numbers(conn, ids)
+    assert (n.verses_collected, n.top_verse) == (3, "John 3:16")
+
+
+def test_wrap_012_top_verse_tie_goes_to_first_collected(conn, ids):
+    _answer(conn, ids, "testpid01", "testpid02", "verse", "Romans 8:28")
+    _answer(conn, ids, "testpid01", "testpid03", "verse", "John 3:16")
+    assert _numbers(conn, ids).top_verse == "Romans 8:28"
+
+
+def test_wrap_012_top_verse_shows_its_words(conn, ids):
+    _answer(conn, ids, "testpid01", "testpid02", "verse", "John 3:16")
+    card = _collection_card(conn, ids)
+    assert card.quote == wrapped.verse_words("John 3:16")
+    assert card.quote and "God" in card.quote
+
+
+def test_safe_006_friends_answers_about_me_never_count(conn, ids):
+    # Test Player 2 typed Test Player 1's verse: that is Test Player 2's collection, not mine.
+    _answer(conn, ids, "testpid02", "testpid01", "verse", "Psalms 23:1")
+    _answer(
+        conn, ids, "testpid03", "testpid04", "verse", "John 3:16"
+    )  # a pair I'm not in
+    n = _numbers(conn, ids)
+    assert (n.verses_collected, n.top_verse) == (0, None)
+    other = _numbers(conn, ids, "testpid02")
+    assert (other.verses_collected, other.top_verse) == (1, "Psalms 23:1")
+
+
+def test_wrap_012_food_answers_are_counted_never_shown(conn, ids):
+    _answer(conn, ids, "testpid01", "testpid02", "food", SECRET_WORDS)
+    card = _collection_card(conn, ids)
+    assert card.lines == ("You collected 1 favorite food.",)
+    assert card.quote is None
+    assert not any(
+        SECRET_WORDS in line
+        for line in _lines(wrapped.cards("Test", _numbers(conn, ids)))
+    )
+
+
+def test_wrap_031_empty_collection_is_friendly(conn, ids):
+    card = _collection_card(conn, ids)
+    assert card.lines == ("Your collection starts with your next new friend.",)
+    assert card.quote is None
+
+
+def test_eng_113_preview_collector_has_typed_answers(conn, monkeypatch):
+    monkeypatch.setenv("SQ_PREVIEW_PLAYER_PIN", "0" * CONFIG["auth"]["pin_digits"])
+    for church in ("Example Church B", "Example Church C"):
+        conn.execute("INSERT OR IGNORE INTO church (name) VALUES (?)", (church,))
+    recap.seed_preview(conn)
+    first = wrapped.seed_preview(conn, CONFIG)
+    assert first == 3  # Test Player 7 is not on this database, so no food answer
+    assert wrapped.seed_preview(conn, CONFIG) == 0  # once only
+    me = conn.execute(
+        "SELECT id FROM player WHERE first_name = 'Test' AND last_name = 'Player 8'"
+    ).fetchone()["id"]
+    n = wrapped.numbers(conn, me, CONFIG)
+    assert (n.verses_collected, n.top_verse) == (2 + 1, "John 3:16")
+    # The seed gives no points beyond joining, so no board changes.
+    reasons = {
+        r[0]
+        for r in conn.execute(
+            "SELECT reason_code FROM point_ledger WHERE player_id = ?", (me,)
+        )
+    }
+    assert reasons <= {"join"}
