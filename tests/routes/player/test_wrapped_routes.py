@@ -1,13 +1,17 @@
-"""GET /wrapped before and after the unlock (WRAP-002, WRAP-010)."""
+"""GET /wrapped and the card pictures, before and after the unlock (WRAP-002, WRAP-010, WRAP-033)."""
+
+import io
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.auth.current import CurrentPlayer, get_current_player
 from app.db import connect
 from app.main import create_app
-from app.services import wrapped
+from app.services import wrapped, wrapped_image
 from app.services.game_state import set_state
+from app.services.wrapped import Card
 from tests.conftest import seed_fake_players
 
 FAKE_PLAYER = CurrentPlayer(public_id="testpid01", score=0)  # fake data (ENG-047)
@@ -156,3 +160,72 @@ def test_wrap_012_page_shows_top_verse_and_never_food_text(client, db_path):
     assert "Your top verse: John 3:16" in html
     assert 'class="wrapped-quote"' in html
     assert food not in html
+
+
+# WRAP-033, DEC-086: Save as image
+
+
+def _png(response) -> Image.Image:
+    return Image.open(io.BytesIO(response.content))
+
+
+def test_wrap_002_locked_wrapped_has_no_pictures(client):
+    for n in range(1, 7):
+        assert client.get(f"/wrapped/card/{n}.png").status_code == 404
+
+
+def test_wrap_033_each_card_downloads_as_a_png(client, db_path):
+    _unlock(db_path)
+    for n in range(1, 7):
+        response = client.get(f"/wrapped/card/{n}.png")
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/png"
+        assert response.headers["content-disposition"] == (
+            f'attachment; filename="side-quest-wrapped-{n}.png"'
+        )
+        # The player's own numbers: never kept in a shared cache.
+        assert response.headers["cache-control"] == "no-store"
+        assert _png(response).size == (wrapped_image.WIDTH, wrapped_image.HEIGHT)
+
+
+@pytest.mark.parametrize("path", ["0.png", "7.png", "-1.png", "one.png", "1.jpg"])
+def test_wrap_033_only_cards_1_to_6_exist(client, db_path, path):
+    _unlock(db_path)
+    assert client.get(f"/wrapped/card/{path}").status_code == 404
+
+
+def test_wrap_033_logged_out_goes_to_login():
+    response = TestClient(create_app()).get(
+        "/wrapped/card/1.png", follow_redirects=False
+    )
+    assert (response.status_code, response.headers["location"]) == (303, "/login")
+
+
+def test_wrap_033_every_card_has_a_save_link(client, db_path):
+    _unlock(db_path)
+    html = client.get("/wrapped").text
+    assert html.count(">Save as image</a>") == 6
+    for n in range(1, 7):
+        assert f'href="/wrapped/card/{n}.png"' in html
+
+
+def test_wrap_032_picture_leaves_out_the_first_friends_name(client, db_path):
+    conn = connect(db_path)
+    me, friend = (
+        conn.execute("SELECT id FROM player WHERE public_id = ?", (p,)).fetchone()[0]
+        for p in (FAKE_PLAYER.public_id, "testpid02")
+    )
+    low, high = sorted((me, friend))
+    conn.execute(
+        "INSERT INTO connection (player_low_id, player_high_id, scanner_id,"
+        " question_category, is_same_church) VALUES (?, ?, ?, 'food', 1)",
+        (low, high, me),
+    )
+    conn.close()
+    _unlock(db_path)
+    assert "Test was your first new friend." in client.get("/wrapped").text
+    # The picture is drawn from exactly the count line: no friend's name.
+    expected = wrapped_image.render(
+        Card("People you met", image_lines=("You met 1 person from 1 church.",))
+    )
+    assert client.get("/wrapped/card/2.png").content == expected

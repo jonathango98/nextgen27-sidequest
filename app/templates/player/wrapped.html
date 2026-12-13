@@ -21,6 +21,11 @@
             {% for line in card.lines %}<p>{{ line }}</p>{% endfor %}
             {# WRAP-012: the top verse's words, from the same Bible text as the icebreaker. #}
             {% if card.quote %}<p class="wrapped-quote">{{ card.quote }}</p>{% endif %}
+            {# WRAP-033, DEC-086: the server makes the picture. It leaves out other people's names and
+               the top verse (WRAP-032), so it can differ from what this card shows. Not draggable, so a
+               swipe that starts on it still moves the deck instead of dragging the link. #}
+            <a class="button button-secondary wrapped-save" href="/wrapped/card/{{ loop.index }}.png"
+               download="side-quest-wrapped-{{ loop.index }}.png" draggable="false">Save as image</a>
           </li>
         {% endfor %}
       </ol>

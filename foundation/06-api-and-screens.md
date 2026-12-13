@@ -2,8 +2,8 @@
 
 - Status: PROPOSED (developers confirm at kickoff)
 - Owner: Jonathan (@jonathango98)
-- Version: 1.15.0
-- Last updated: 2026-12-08
+- Version: 1.16.0
+- Last updated: 2026-12-13
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -48,6 +48,7 @@ This file lists every route, how HTMX is used, the error codes, and every screen
 | GET | `/summary` | Shared takeaways grouped by session (signed-in only) | SAFE-017 |
 | GET | `/box` | Open Box: blind boxes earned, claimed, claimable, how to claim | GAME-073 |
 | GET | `/wrapped` | Wrapped cards (after unlock) | WRAP-002 |
+| GET | `/wrapped/card/{n}.png` | Save one of your own Wrapped cards as a picture (after unlock) | WRAP-032, WRAP-033 |
 
 ### Usher
 
