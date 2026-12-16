@@ -239,3 +239,14 @@ def test_game_025_phones_at_once_get_clean_scan_orders(db_path, conn, opened):
         t.join()
     assert errors == []
     assert sorted(results) == [1, 2, 3, 4, 5, 6]
+
+
+def test_game_024_check_in_refused_after_the_hall_link_close_time(conn, opened, ids):
+    # DEC-088: the hall link's close time closes check-in. One second before, it still counts.
+    sessions.make_hall_link(
+        conn, opened.public_id, _utc(FAKE_NOW + 60), FAKE_ADMIN_ID, _utc(FAKE_NOW)
+    )
+    assert _check_in(conn, opened, now=FAKE_NOW + 59).scan_order == 1
+    refused = _refused(lambda: _check_in(conn, opened, "testpid02", now=FAKE_NOW + 60))
+    assert (refused.status, refused.code) == (409, "CHECKIN_CLOSED")
+    assert _score(conn, ids["testpid02"]) == 0

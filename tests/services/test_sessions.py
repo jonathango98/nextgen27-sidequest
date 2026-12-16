@@ -479,3 +479,148 @@ def test_eng_113_preview_seed_adds_two_fake_sessions_once(conn):
     # Only the second one has ended, so takeaways are open for it (GAME-036).
     assert by_title[sessions.PREVIEW_SESSION].ended_at is None
     assert by_title[sessions.PREVIEW_ENDED_SESSION].ended_at is not None
+
+
+# GAME-028, DEC-070, DEC-088: the hall check-in link and its close time.
+
+CLOSES = "2027-03-06T15:25:00Z"  # 5 minutes before START, after OPENS
+LATER_CLOSE = "2027-03-06T15:28:00Z"
+
+
+def _link(conn, session, closes_at=CLOSES, now=BEFORE_OPEN):
+    return sessions.make_hall_link(
+        conn, session.public_id, closes_at, FAKE_ADMIN_ID, now=now
+    )
+
+
+def test_game_028_admin_makes_the_hall_link_with_a_close_time(conn):
+    session = _add(conn)
+    change = _link(conn, session)
+    assert (change.title, change.result) == ("Example Session 1", sessions.LINK_MADE)
+    assert _row(conn, session.public_id)["checkin_closes_at"] == CLOSES
+    assert _audit(conn)[-1] == ("checkin_hall_link", "session")
+
+
+def test_game_024_check_in_closes_at_the_hall_link_close_time(conn):
+    # DEC-088 (1a): once a link is made, its close time closes check-in, not the start time.
+    session = _add(conn)
+    _link(conn, session)
+    fresh = _fresh(conn, session.public_id)
+    assert checkin_status(fresh, "2027-03-06T15:24:59Z") == sessions.OPEN
+    assert checkin_status(fresh, CLOSES) == sessions.CLOSED
+    assert checkin_status(fresh, START) == sessions.CLOSED
+
+
+def test_game_024_without_a_link_check_in_still_closes_at_the_start_time(conn):
+    session = _add(conn)
+    assert sessions.checkin_closes(session) == START
+    assert checkin_status(session, "2027-03-06T15:25:00Z") == sessions.OPEN
+
+
+def test_game_027_making_the_link_does_not_open_check_in(conn):
+    # DEC-088 (3a): opening works as before. A session with no start time still needs the press.
+    session = _add(conn, UNTIMED)
+    _link(conn, session, now=OPENS)
+    fresh = _fresh(conn, session.public_id)
+    assert checkin_status(fresh, OPENS) == sessions.NOT_OPENED
+    open_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=OPENS)
+    fresh = _fresh(conn, session.public_id)
+    assert checkin_status(fresh, "2027-03-06T15:24:59Z") == sessions.OPEN
+    assert checkin_status(fresh, CLOSES) == sessions.CLOSED
+
+
+def test_game_021_making_the_link_does_not_open_a_timed_session_early(conn):
+    session = _add(conn)
+    _link(conn, session)
+    fresh = _fresh(conn, session.public_id)
+    assert checkin_status(fresh, BEFORE_OPEN) == sessions.SCHEDULED
+
+
+@pytest.mark.parametrize(
+    ("closes_at", "message"),
+    [
+        (BEFORE_OPEN, "later than now"),  # now
+        ("2027-03-06T15:00:00Z", "later than now"),  # the past
+        (OPENS, "after check-in opens"),
+        ("2027-03-06T15:30:01Z", "no later than the start time"),
+    ],
+)
+def test_game_028_bad_close_time_is_refused(conn, closes_at, message):
+    # DEC-088 (2a): later than now, and no later than the start time.
+    session = _add(conn)
+    with pytest.raises(SessionError, match=message):
+        _link(conn, session, closes_at=closes_at)
+    assert _row(conn, session.public_id)["checkin_closes_at"] is None
+    assert _audit(conn) == [("session_add", "session")]
+
+
+def test_game_028_close_time_can_be_the_start_time(conn):
+    session = _add(conn)
+    assert _link(conn, session, closes_at=START).result == sessions.LINK_MADE
+
+
+def test_game_028_untimed_session_takes_any_future_close_time(conn):
+    session = _add(conn, UNTIMED)
+    far = "2027-03-08T23:00:00Z"
+    assert _link(conn, session, closes_at=far).result == sessions.LINK_MADE
+
+
+def test_game_028_new_close_time_replaces_the_old_one(conn):
+    session = _add(conn)
+    _link(conn, session)
+    change = _link(conn, session, closes_at=LATER_CLOSE)
+    assert change.result == sessions.LINK_CHANGED
+    assert _row(conn, session.public_id)["checkin_closes_at"] == LATER_CLOSE
+    assert _audit(conn).count(("checkin_hall_link", "session")) == 2
+
+
+def test_game_028_same_close_time_again_changes_nothing(conn):
+    session = _add(conn)
+    _link(conn, session)
+    audit_rows = _audit(conn)
+    assert _link(conn, session).result == sessions.LINK_SAME
+    assert _audit(conn) == audit_rows
+
+
+@pytest.mark.parametrize("closed_by", ["admin", "end", "close time"])
+def test_game_028_no_link_once_check_in_has_closed(conn, closed_by):
+    session = _add(conn, UNTIMED)
+    if closed_by == "admin":
+        close_checkin(conn, session.public_id, FAKE_ADMIN_ID, now=OPENS)
+    elif closed_by == "end":
+        end(conn, session.public_id, FAKE_ADMIN_ID)
+    else:
+        _link(conn, session, now=OPENS)
+    audit_rows = _audit(conn)
+    change = _link(conn, session, closes_at=LATER_CLOSE, now="2027-03-06T15:26:00Z")
+    assert change.result == sessions.CANT_LINK
+    assert _audit(conn) == audit_rows
+
+
+def test_game_028_link_for_an_unknown_session_is_refused(conn):
+    with pytest.raises(SessionNotFound):
+        sessions.make_hall_link(conn, "nosuchsession", CLOSES, FAKE_ADMIN_ID)
+    assert _audit(conn) == []
+
+
+def test_arch_040_hall_link_saves_all_or_nothing(conn, monkeypatch):
+    session = _add(conn)
+
+    def broken_audit(*args, **kwargs):
+        raise RuntimeError("audit write failed")
+
+    monkeypatch.setattr(sessions, "_audit", broken_audit)
+    with pytest.raises(RuntimeError):
+        _link(conn, session)
+    assert _row(conn, session.public_id)["checkin_closes_at"] is None
+
+
+def test_game_105_close_time_is_typed_in_venue_time_and_saved_in_utc():
+    local = "2027-03-06T09:25"  # START is 09:30 venue time
+    assert sessions.read_close_time({"checkin_closes_at": local}, TIMEZONE) == CLOSES
+
+
+@pytest.mark.parametrize("value", ["", "  ", "not a time"])
+def test_game_028_close_time_form_needs_a_time(value):
+    with pytest.raises(SessionError):
+        sessions.read_close_time({"checkin_closes_at": value}, TIMEZONE)

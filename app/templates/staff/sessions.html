@@ -17,7 +17,7 @@
 
 {% block content %}
   {% set labels = {"on": "On", "paused": "Paused", "off": "Off"} %}
-  {% set adding = form and not form.get("session") %}
+  {% set adding = form and not form.get("session") and not form.get("hall_session") %}
   <div class="stack">
     <h1>sessions.</h1>
     {# The add form opens in place under the title, with no JavaScript (API-007). It stays open after a refused add. #}
@@ -57,9 +57,31 @@
           <p class="hint" data-checkin="{{ row.checkin }}">
             {%- if row.checkin == "scheduled" %}Check-in opens on its own at {{ row.opens_label }}.
             {%- elif row.checkin == "not_opened" %}Check-in is not open.
-            {%- elif row.checkin == "open" %}<strong>Check-in is open.</strong> {% if s.starts_at %}It closes at the start time.{% else %}It stays open until you close it.{% endif %}
+            {%- elif row.checkin == "open" %}<strong>Check-in is open.</strong> {% if row.closes_label %}It closes at {{ row.closes_label }}.{% elif s.starts_at %}It closes at the start time.{% else %}It stays open until you close it.{% endif %}
             {%- else %}Check-in is closed.{% endif -%}
           </p>
+          {# GAME-028, DEC-088: the hall check-in link, made with the time check-in closes. Nothing to link once it has closed. #}
+          {% if row.checkin != "closed" %}
+            {% set linking = form.get("hall_session") == s.public_id %}
+            {% if row.hall_link %}
+              {# While open, the check-in line above already says when it closes. #}
+              {% if row.checkin != "open" %}<p class="hint" data-hall-closes>Hall check-in closes {{ row.closes_label }}.</p>{% endif %}
+              <p><a class="screen-link" href="{{ row.hall_link }}" target="_blank" rel="noreferrer" data-hall-link>{{ row.hall_link }}</a></p>
+              <p class="hint">Open it on the hall screen. Anyone with this link sees the check-in code, so don't share it.</p>
+            {% elif row.no_key %}
+              <p class="hint">The hall link can't be made yet. Ask Jonathan to set the QR signing key on the server.</p>
+            {% endif %}
+            <details class="session-edit"{% if linking %} open{% endif %}>
+              <summary class="button button-secondary">{% if s.checkin_closes_at %}Change close time{% else %}Make hall link{% endif %}</summary>
+              <form class="form" method="post" action="/admin/sessions/{{ s.public_id }}/hall-link" hx-post="/admin/sessions/{{ s.public_id }}/hall-link" hx-target="#sessions" hx-select="#sessions" hx-swap="outerHTML">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="closes-{{ s.public_id }}">Check-in closes at (venue time)</label>
+                <input id="closes-{{ s.public_id }}" name="checkin_closes_at" type="datetime-local" value="{{ form.get('checkin_closes_at', '') if linking else row.closes_value }}" required>
+                {% if s.checkin_closes_at %}<p class="hint">A new time makes a new link. The old one stops working.</p>{% endif %}
+                <button class="button button-secondary" type="submit">{% if s.checkin_closes_at %}Save close time{% else %}Make link{% endif %}</button>
+              </form>
+            </details>
+          {% endif %}
           {# OPS-006: scans are refused unless the game is on (GAME-102, GAME-108). #}
           {% if row.checkin == "open" and state != "on" %}<p class="hint" data-checkin-warning>The game is {{ labels[state]|lower }}, so check-in scans are refused.</p>{% endif %}
           <p class="hint" data-ended="{{ 'yes' if s.ended_at else 'no' }}">{% if s.ended_at %}Takeaways are open.{% else %}Not ended yet.{% endif %}</p>

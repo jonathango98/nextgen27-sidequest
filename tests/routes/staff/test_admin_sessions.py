@@ -452,3 +452,155 @@ def test_ops_006_open_check_in_warns_when_the_game_is_not_on(client, db_path, st
     _set(db_path, state)
     html = client.get("/admin/sessions").text
     assert f"The game is {state}, so check-in scans are refused." in html
+
+
+# GAME-028, DEC-070, DEC-088: the hall check-in link. FORM starts at 09:30 venue time.
+CLOSE_FORM = {"checkin_closes_at": "2027-03-06T09:25"}
+
+
+def _hall_link(client, row, form=CLOSE_FORM, **headers):
+    return _post(
+        client, f"/admin/sessions/{row['public_id']}/hall-link", form, **headers
+    )
+
+
+def test_game_028_admin_makes_the_hall_link(client, db_path, clock):
+    clock("2027-03-06T15:00:00Z")
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path)
+    card = _card(client.get("/admin/sessions").text, "Example Session 1")
+    assert "Make hall link" in card
+    assert "data-hall-link" not in card
+    response = _hall_link(client, row)
+    assert response.status_code == 200
+    assert "The hall check-in link for Example Session 1 is ready." in response.text
+    assert _sessions(db_path)[-1]["checkin_closes_at"] == "2027-03-06T15:25:00Z"
+    card = _card(response.text, "Example Session 1")
+    assert "Hall check-in closes Sat Mar 6, 9:25 AM." in card
+    link = re.search(r'href="([^"]+)"[^>]*data-hall-link', card).group(1)
+    assert link.startswith(f"https://testserver/screen/checkin/{row['public_id']}?t=")
+    assert 'rel="noreferrer"' in card  # ARCH-037: the link never leaks to another site
+    assert "Change close time" in card
+
+
+def test_game_028_page_says_check_in_closes_at_the_link_time(client, db_path, clock):
+    clock("2027-03-06T15:20:00Z")
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path)
+    _hall_link(client, row)
+    card = _card(client.get("/admin/sessions").text, "Example Session 1")
+    assert "Check-in is open.</strong> It closes at Sat Mar 6, 9:25 AM." in card
+
+
+def test_game_027_making_the_link_does_not_open_check_in_on_the_page(
+    client, db_path, clock
+):
+    clock("2027-03-06T15:00:00Z")
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path, UNTIMED)
+    _hall_link(client, row)
+    card = _card(client.get("/admin/sessions").text, "Example Session 2")
+    assert 'data-checkin="not_opened"' in card
+    assert "Open check-in" in card
+
+
+def test_game_028_new_close_time_changes_the_link(client, db_path, clock):
+    clock("2027-03-06T15:00:00Z")
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path)
+    first = re.search(
+        r'href="([^"]+)"[^>]*data-hall-link', _hall_link(client, row).text
+    )
+    response = _hall_link(client, row, {"checkin_closes_at": "2027-03-06T09:28"})
+    assert "The old hall link no longer works." in response.text
+    second = re.search(r'href="([^"]+)"[^>]*data-hall-link', response.text)
+    assert first.group(1) != second.group(1)
+
+
+@pytest.mark.parametrize(
+    ("form", "message"),
+    [
+        ({}, "Please pick the time check-in closes."),
+        ({"checkin_closes_at": "2027-03-06T09:31"}, "no later than the start time"),
+        ({"checkin_closes_at": "2027-03-06T08:00"}, "later than now"),
+    ],
+)
+def test_api_005_bad_close_time_is_refused_and_keeps_what_was_typed(
+    client, db_path, clock, form, message
+):
+    clock("2027-03-06T15:00:00Z")
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path)
+    response = _hall_link(client, row, form)
+    assert response.status_code == 400
+    assert 'data-error-code="BAD_INPUT"' in response.text
+    assert message in unescape(response.text)
+    assert _sessions(db_path)[-1]["checkin_closes_at"] is None
+    card = _card(response.text, "Example Session 1")
+    assert (
+        '<details class="session-edit" open>' in card
+    )  # the hall link form stays open
+    if form:
+        assert f'value="{form["checkin_closes_at"]}"' in card
+    # The Add form stays shut: this was not an add.
+    assert '<details class="session-edit session-add">' in response.text
+
+
+def test_game_028_no_hall_link_once_check_in_closed(client, db_path, clock):
+    clock("2027-03-06T15:30:00Z")
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path)
+    card = _card(client.get("/admin/sessions").text, "Example Session 1")
+    assert "Make hall link" not in card
+    response = _hall_link(client, row)
+    assert "has closed, so it has no hall link." in response.text
+    assert _sessions(db_path)[-1]["checkin_closes_at"] is None
+
+
+def test_api_002_htmx_hall_link_gets_the_page_with_the_list(client, db_path, clock):
+    clock("2027-03-06T15:00:00Z")
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path)
+    response = _hall_link(client, row, **{"HX-Request": "true"})
+    assert response.status_code == 200
+    assert 'id="sessions"' in response.text
+
+
+def test_api_005_hall_link_for_an_unknown_session_is_not_found(client):
+    _log_in(client, *ADMIN)
+    response = _post(client, "/admin/sessions/nosuchsession/hall-link", CLOSE_FORM)
+    assert response.status_code == 404
+    assert 'data-error-code="NOT_FOUND"' in response.text
+
+
+def test_game_028_usher_cannot_make_a_hall_link(client, db_path):
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path)
+    client.cookies.clear()
+    client.get("/staff/login")
+    _log_in(client, *USHER)
+    assert _hall_link(client, row).status_code == 403
+    assert _sessions(db_path)[-1]["checkin_closes_at"] is None
+
+
+def test_arch_038_hall_link_needs_csrf(client, db_path):
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path)
+    response = client.post(
+        f"/admin/sessions/{row['public_id']}/hall-link", data=CLOSE_FORM
+    )
+    assert response.status_code == 400
+    assert _sessions(db_path)[-1]["checkin_closes_at"] is None
+
+
+def test_arch_023_no_signing_key_says_the_link_cant_be_made(
+    client, db_path, clock, monkeypatch
+):
+    clock("2027-03-06T15:00:00Z")
+    _log_in(client, *ADMIN)
+    row = _added(client, db_path)
+    _hall_link(client, row)
+    monkeypatch.delenv(qr.KEY_ENV)
+    card = _card(client.get("/admin/sessions").text, "Example Session 1")
+    assert "data-hall-link" not in card
+    assert "Ask Jonathan to set the QR signing key" in card

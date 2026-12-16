@@ -1,5 +1,6 @@
-"""Conference sessions: the admin's list, check-in open and close, End session, and auto-pause
-(DATA-014, GAME-021, GAME-024, GAME-026, GAME-027, GAME-107, OPS-002).
+"""Conference sessions: the admin's list, check-in open and close, the hall check-in link, End
+session, and auto-pause (DATA-014, GAME-021, GAME-024, GAME-026, GAME-027, GAME-028, GAME-107,
+OPS-002).
 
 Start times are typed in venue time (GAME-105) and saved in UTC (DATA-004). Only admins see them
 (DATA-014). Every change writes an audit row in the same transaction (ARCH-040, ARCH-050).
@@ -26,7 +27,7 @@ PREVIEW_ENDED_SESSION = "Example Ended Session"
 
 _COLUMNS = (
     "id, public_id, title, starts_at, checkin_open_minutes, ended_at,"
-    " checkin_opened_at, checkin_closed_at"
+    " checkin_opened_at, checkin_closed_at, checkin_closes_at"
 )
 
 # Check-in status (GAME-021, GAME-024, GAME-027). Worked out from stored times on each request,
@@ -45,6 +46,11 @@ OPENS_ON_ITS_OWN = (
 CANT_REOPEN = "cant_reopen"
 CLOSED_NOW = "closed_now"
 ALREADY_CLOSED = "already_closed"
+# What making a hall check-in link did (GAME-028, DEC-088).
+LINK_MADE = "link_made"
+LINK_CHANGED = "link_changed"  # a new close time, so the old link stops working
+LINK_SAME = "link_same"
+CANT_LINK = "cant_link"  # check-in has closed, so there is nothing to count down to
 
 
 class SessionError(ValueError):
@@ -72,6 +78,7 @@ class Session:
     ended_at: str | None
     checkin_opened_at: str | None
     checkin_closed_at: str | None
+    checkin_closes_at: str | None = None  # set by the hall check-in link (GAME-028)
 
 
 @dataclass(frozen=True)
@@ -141,6 +148,21 @@ def read_details(form: dict[str, str], timezone: str) -> Details:
     if not minutes.isdecimal() or int(minutes) < 1:
         raise SessionError("Check-in minutes must be a whole number above 0.")
     return Details(title, starts_at, int(minutes))
+
+
+def read_close_time(form: dict[str, str], timezone: str) -> str:
+    """The hall link form's close time, typed in venue time, as UTC (GAME-105, DATA-004).
+
+    Raises SessionError with a message for the admin. make_hall_link checks it against the
+    session's times (DEC-088).
+    """
+    local = form.get("checkin_closes_at", "").strip()
+    if not local:
+        raise SessionError("Please pick the time check-in closes.")
+    try:
+        return to_utc(local, timezone)
+    except ValueError:
+        raise SessionError("Please pick the date and time check-in closes.") from None
 
 
 def list_all(conn: sqlite3.Connection) -> list[Session]:
@@ -295,20 +317,28 @@ def checkin_opens_at(session: Session) -> str | None:
     return opens.strftime(UTC_FORMAT)
 
 
+def checkin_closes(session: Session) -> str | None:
+    """When check-in closes on its own, in UTC (GAME-024, DEC-088). Once an admin made the hall
+    check-in link, its close time. Before that, the start time. None for a session with neither."""
+    return session.checkin_closes_at or session.starts_at
+
+
 def checkin_status(session: Session, now: str) -> str:
     """Whether check-in is open right now, from stored times only. `now` is UTC_FORMAT text.
 
-    Closed by hand or by End session stays closed (GAME-024, GAME-026). With a start time, it is
-    open from the check-in minutes before the start until the start (GAME-021, GAME-024). With
-    no start time, it is open once an admin pressed Open check-in (GAME-027).
+    Closed by hand or by End session stays closed (GAME-024, GAME-026). It closes on its own at
+    the hall link's close time, or at the start time while there is no link (DEC-088). With a
+    start time, it opens the check-in minutes before the start (GAME-021). With no start time,
+    it opens once an admin pressed Open check-in (GAME-027). Making the link never opens it.
     """
     if session.ended_at is not None or session.checkin_closed_at is not None:
         return CLOSED
+    closes = checkin_closes(session)
+    # UTC_FORMAT sorts as text, so plain string compares are time compares.
+    if closes is not None and now >= closes:
+        return CLOSED
     if session.starts_at is None:
         return OPEN if session.checkin_opened_at is not None else NOT_OPENED
-    # UTC_FORMAT sorts as text, so plain string compares are time compares.
-    if now >= session.starts_at:
-        return CLOSED
     return OPEN if now >= checkin_opens_at(session) else SCHEDULED
 
 
@@ -373,6 +403,47 @@ def close_checkin(
         )
         _audit(conn, admin_id, "checkin_close", session.id)
         return CLOSED_NOW
+
+    return _checkin_change(conn, public_id, admin_id, now, decide)
+
+
+def make_hall_link(
+    conn: sqlite3.Connection,
+    public_id: str,
+    closes_at: str,
+    admin_id: int,
+    now: str | None = None,
+) -> CheckinChange:
+    """Save the close time for the session's hall check-in link (GAME-028, DEC-070, DEC-088).
+
+    The close time must be later than now, later than when check-in opens on its own, and no
+    later than the start time, since the game pauses then (GAME-107). Raises SessionError
+    otherwise. Making the link does not open check-in (GAME-021, GAME-027). A new close time
+    replaces the old one, so the old link stops working (the token covers the time). The same
+    close time again writes nothing. Once check-in has closed there is nothing to link to.
+    """
+
+    def decide(conn, session, now):
+        if checkin_status(session, now) == CLOSED:
+            return CANT_LINK
+        if closes_at <= now:
+            raise SessionError("Please pick a close time later than now.")
+        opens = checkin_opens_at(session)
+        if opens is not None and closes_at <= opens:
+            raise SessionError("Please pick a close time after check-in opens.")
+        if session.starts_at is not None and closes_at > session.starts_at:
+            raise SessionError(
+                "Check-in can't close after the session starts."
+                " Please pick a time no later than the start time."
+            )
+        if closes_at == session.checkin_closes_at:
+            return LINK_SAME
+        conn.execute(
+            "UPDATE session SET checkin_closes_at = ? WHERE id = ?",
+            (closes_at, session.id),
+        )
+        _audit(conn, admin_id, "checkin_hall_link", session.id)
+        return LINK_MADE if session.checkin_closes_at is None else LINK_CHANGED
 
     return _checkin_change(conn, public_id, admin_id, now, decide)
 

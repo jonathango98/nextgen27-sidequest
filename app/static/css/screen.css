@@ -292,6 +292,75 @@ html {
   overflow-wrap: break-word;
 }
 
+/* Hall check-in screen (GAME-020, GAME-028): the code on a white square on the left, the title and
+   the countdown on the right. On a narrow screen they stack. */
+/* No fade-in here (UI-043 is for the main screen's turns): a new code every rotation_seconds must
+   be scannable at once, not fade up from nothing each time. */
+.screen-view.hall,
+.screen-view.hall.htmx-added {
+  transition: none;
+  opacity: 1;
+}
+
+.hall-open {
+  flex-direction: row;
+  gap: calc(var(--screen-column-gap) * var(--screen-unit));
+}
+
+.hall-qr {
+  flex-shrink: 0;
+  width: calc(var(--screen-hall-qr-size) * var(--screen-unit));
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: calc(var(--screen-hall-qr-pad) * var(--screen-unit));
+  background: var(--color-screen-text); /* scanners need dark modules on light */
+  aspect-ratio: 1;
+}
+
+.hall-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hall-side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--screen-text) / 2);
+  text-align: left;
+}
+
+.hall-session {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: calc(var(--screen-text) * var(--screen-scale-session));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hall-countdown {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: calc(var(--screen-text) * var(--screen-scale-countdown));
+  font-weight: var(--font-weight-title);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--color-screen-accent);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .hall-open {
+    flex-direction: column;
+  }
+
+  .hall-side {
+    align-items: center;
+    text-align: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .screen-view {
     transition: none;

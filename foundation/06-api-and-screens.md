@@ -2,8 +2,8 @@
 
 - Status: PROPOSED (developers confirm at kickoff)
 - Owner: Jonathan (@jonathango98)
-- Version: 1.16.0
-- Last updated: 2026-12-13
+- Version: 1.17.0
+- Last updated: 2026-12-16
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -73,6 +73,7 @@ This file lists every route, how HTMX is used, the error codes, and every screen
 | POST | `/admin/sessions/{id}/end` | End a session: resume, open takeaways, close check-in if still open | GAME-026 |
 | POST | `/admin/sessions/{id}/open-checkin` | Open check-in by hand for a session with no start time | GAME-027 |
 | POST | `/admin/sessions/{id}/close-checkin` | Close check-in early | GAME-024 |
+| POST | `/admin/sessions/{id}/hall-link` | Make the hall check-in link with the time check-in closes, or change that time. A new time cuts off the old link | GAME-028, DEC-070, DEC-088 |
 | GET | `/admin/review` | Review queue for shared takeaways, one status at a time (waiting, approved, rejected, hidden) | SAFE-007, SAFE-029 |
 | POST | `/admin/review/{id}` | Approve, reject, or hide. Approve also undoes a reject or a hide | SAFE-040, SAFE-041, DEC-076 |
 | GET | `/admin/players` | Find players, see scores | |
@@ -103,7 +104,7 @@ This file lists every route, how HTMX is used, the error codes, and every screen
 | GET | `/screen/churches` | Partial: church leaderboard | GAME-081 |
 | GET | `/screen/photobooth` | Partial: the photobooth app's slideshow, with admin-approved photos only. Says coming soon while `SQ_PHOTOBOOTH_SLIDESHOW_URL` is not set | SAFE-038, DEC-079 |
 | GET | `/screen/takeaways` | Partial: takeaway wall, one approved shared takeaway picked at random | SAFE-018 |
-| GET | `/screen/checkin/{session_id}` | Rotating session check-in QR and countdown for the hall screen. Opens only from the link an admin makes for that session, not with the main screen key. `checkin.hall` adds the route that makes the link | GAME-020, GAME-028, DEC-070 |
+| GET | `/screen/checkin/{session_id}?t=<token>` | Rotating session check-in QR and countdown for the hall screen. Opens only from the link an admin makes for that session (`POST /admin/sessions/{id}/hall-link`), not with the main screen key. A wrong or missing token gets 404. HTMX asks the same path again for each new code | GAME-020, GAME-028, DEC-070, DEC-088 |
 | GET | `/screen/recap` | Conference recap on Sunday | WRAP-020 |
 
 ### Photobooth (server to server)
@@ -144,6 +145,7 @@ The photobooth side is built in the photobooth app's own repos, not here. Side Q
 | 404 | `NOT_FOUND` | No such record | "We couldn't find that." |
 | 409 | `ALREADY_CONNECTED` | The pair already exists | "You two are already connected!" |
 | 409 | `ALREADY_DONE` | Once-only quest already done | "You already checked in to this session." |
+| 409 | `CHECKIN_CLOSED` | A session code scanned before check-in opens or after it closes. An old photo of the code still gets `CODE_EXPIRED` | "Check-in for this session isn't open." |
 | 409 | `OUT_OF_STOCK` | An admin marked the blind boxes ran out | "All the blind boxes are gone." |
 | 409 | `ITEM_CLAIMED` | Hidden item already claimed | "This item was already turned in." |
 | 409 | `LIMIT_REACHED` | A daily or total cap is reached | "That's all the photobooth points for today." |

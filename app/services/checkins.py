@@ -18,8 +18,7 @@ REASON = "checkin"
 
 # API-005: the refusals this adds to the ones in players (06 section 3).
 ALREADY_CHECKED_IN = (409, "ALREADY_DONE", "You already checked in to this session.")
-# GAME-021, GAME-024, GAME-027: before check-in opens or after it closes.
-# Not in 06 yet: proposed to Jonathan on PR #113 (item 4, AI-050). Change here if he picks another.
+# GAME-021, GAME-024, GAME-027: before check-in opens or after it closes (06 section 3, DEC-088).
 CHECKIN_CLOSED = (409, "CHECKIN_CLOSED", "Check-in for this session isn't open.")
 
 

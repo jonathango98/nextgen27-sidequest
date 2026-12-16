@@ -1,6 +1,7 @@
-"""Admin sessions page: add, edit, check-in, and End session (DATA-014, GAME-021, GAME-024,
-GAME-026, GAME-027, GAME-110). GET and POST /admin/sessions, and POST
-/admin/sessions/{public_id}/end, /open-checkin, and /close-checkin only (API-001).
+"""Admin sessions page: add, edit, check-in, the hall check-in link, and End session (DATA-014,
+GAME-021, GAME-024, GAME-026, GAME-027, GAME-028, GAME-110). GET and POST /admin/sessions, and
+POST /admin/sessions/{public_id}/end, /open-checkin, /close-checkin, and /hall-link only
+(API-001).
 """
 
 import sqlite3
@@ -9,12 +10,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app.auth import csrf
+from app.auth import csrf, hall_link
 from app.auth.staff import CurrentStaff, require_role
 from app.db import get_db
 from app.forms import read_form
 from app.rendering import templates
-from app.services import game_state, sessions
+from app.services import game_state, qr, sessions
 
 NOT_FOUND = "We couldn't find that session. Please reload the page."
 # GAME-026: what End session did, in plain words.
@@ -32,6 +33,15 @@ CHECKIN_NOTICES = {
     sessions.CANT_REOPEN: "Check-in for {title} has closed and can't open again.",
     sessions.CLOSED_NOW: "Check-in for {title} is closed.",
     sessions.ALREADY_CLOSED: "Check-in for {title} was already closed. Nothing changed.",
+    # GAME-028, DEC-088: what making the hall check-in link did.
+    sessions.LINK_MADE: "The hall check-in link for {title} is ready.",
+    sessions.LINK_CHANGED: (
+        "{title} has a new check-in close time. The old hall link no longer works."
+    ),
+    sessions.LINK_SAME: (
+        "The hall check-in link for {title} already closes then. Nothing changed."
+    ),
+    sessions.CANT_LINK: "Check-in for {title} has closed, so it has no hall link.",
 }
 
 router = APIRouter()
@@ -50,14 +60,28 @@ def _start_label(starts_at: str, timezone: str) -> str:
     return f"{local:%a %b} {local.day}, {_time_label(starts_at, timezone)}"
 
 
-def _row(session: sessions.Session, timezone: str, now: str) -> dict:
+def _row(session: sessions.Session, timezone: str, now: str, netloc: str) -> dict:
     row = {
         "session": session,
         "start_label": None,
         "start_value": "",
         "checkin": sessions.checkin_status(session, now),
         "opens_label": None,
+        "closes_label": None,
+        "closes_value": "",
+        "hall_link": None,
+        "no_key": False,
     }
+    if session.checkin_closes_at:
+        # GAME-028: the close time the admin typed, and the link that counts down to it.
+        row["closes_label"] = _start_label(session.checkin_closes_at, timezone)
+        row["closes_value"] = sessions.to_local(
+            session.checkin_closes_at, timezone
+        ).strftime(sessions.LOCAL_INPUT_FORMAT)
+        try:
+            row["hall_link"] = hall_link.link(netloc, session)
+        except qr.SigningKeyMissing:
+            row["no_key"] = True
     if session.starts_at:
         row["start_label"] = _start_label(session.starts_at, timezone)
         row["opens_label"] = _time_label(sessions.checkin_opens_at(session), timezone)
@@ -83,7 +107,9 @@ def _page(
     context = {
         "csrf_token": token,
         "state": game_state.current_state(conn),
-        "rows": [_row(s, timezone, now) for s in sessions.list_all(conn)],
+        "rows": [
+            _row(s, timezone, now, request.url.netloc) for s in sessions.list_all(conn)
+        ],
         "title_max": sessions.TITLE_MAX_CHARS,
         "auto_pause": request.app.state.config["game"]["auto_pause_schedule"],
         "notice": notice,
@@ -187,3 +213,34 @@ def close_checkin(request: Request, staff: Admin, conn: Db, public_id: str):
     return _checkin_press(
         request, conn, lambda: sessions.close_checkin(conn, public_id, staff.id)
     )
+
+
+@router.post(
+    "/admin/sessions/{public_id}/hall-link",
+    dependencies=[Depends(csrf.require_csrf)],
+)
+def make_hall_link(
+    request: Request, staff: Admin, conn: Db, form: Form, public_id: str
+):
+    # GAME-028, DEC-070, DEC-088: save the close time the hall page counts down to. Making the
+    # link never opens check-in. The service checks the time against the session's times.
+    timezone = request.app.state.config["game"]["timezone"]
+    try:
+        closes_at = sessions.read_close_time(form, timezone)
+        change = sessions.make_hall_link(conn, public_id, closes_at, staff.id)
+    except sessions.SessionError as error:
+        return _page(
+            request,
+            conn,
+            status_code=400,
+            error_code="BAD_INPUT",
+            message=str(error),
+            form=form | {"hall_session": public_id},
+        )
+    except sessions.SessionNotFound:
+        return _page(
+            request, conn, status_code=404, error_code="NOT_FOUND", message=NOT_FOUND
+        )
+    notice = CHECKIN_NOTICES[change.result].format(title=change.title)
+    # API-002: the same page either way. HTMX picks out the list with hx-select.
+    return _page(request, conn, notice=notice)

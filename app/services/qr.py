@@ -22,6 +22,14 @@ def _signing_key() -> bytes:
     return key.encode()
 
 
+def derived_key(purpose: str) -> bytes:
+    """A key for one other use, derived from the signing key, so no second secret is needed
+    (ARCH-023). Each purpose gets its own key, so a value made for one never works for another."""
+    return hmac.new(
+        _signing_key(), f"purpose|{purpose}".encode(), hashlib.sha256
+    ).digest()
+
+
 def _secret(kind: str, public_id: str) -> bytes:
     # ARCH-023: each player and session gets its own secret, derived from the key and its public ID.
     message = f"{kind}|{public_id}".encode()
