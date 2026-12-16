@@ -1766,6 +1766,11 @@ a.menu-item {
   letter-spacing: var(--title-tracking);
 }
 
+/* WRAP-033: Save as image sits under the card's words */
+.wrapped-card .wrapped-save {
+  margin-top: var(--space-4);
+}
+
 /* Card 1 is Pear with black text, never white (UI-008) */
 .wrapped-card-welcome {
   color: var(--color-on-accent);

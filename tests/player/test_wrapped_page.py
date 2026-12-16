@@ -1,11 +1,12 @@
-"""Wrapped in a real browser at 360px (WRAP-002, WRAP-010, UI-055, ENG-045)."""
+"""Wrapped in a real browser at 360px (WRAP-002, WRAP-010, WRAP-033, UI-055, ENG-045)."""
 
 import pytest
+from PIL import Image
 from playwright.sync_api import Page, expect
 
 from app.config import load_config
 from app.db import connect
-from app.services import wrapped
+from app.services import wrapped, wrapped_image
 from app.services.staff import create_account
 
 CONFIG = load_config()
@@ -267,4 +268,46 @@ def test_wrap_012_collection_card_fits_the_longest_verse_at_min_width(
     page.screenshot(
         path=tmp_path / f"wrapped-{browser_name}-collection.png", full_page=True
     )
+    assert problems == []
+
+
+def test_wrap_033_save_as_image_downloads_the_card_on_screen(
+    page: Page, live_server, test_db_path, browser_name, tmp_path, locked_again
+):
+    conn = connect(test_db_path)
+    conn.execute("UPDATE game_state SET wrapped_unlocked = 1 WHERE id = 1")
+    conn.close()
+    problems = _problems(page)
+    page.goto(f"{live_server}/wrapped")
+    save = page.get_by_role("link", name="Save as image")
+    # Only the card on screen can be tapped (the others are inert), so one link at a time.
+    expect(save).to_have_count(1)
+    expect(save).to_be_visible()
+    _fits(page)
+    page.screenshot(path=tmp_path / f"wrapped-{browser_name}-save.png", full_page=True)
+    for n in (1, 2):
+        if n == 2:
+            page.get_by_role("button", name="Next").click()
+            _settled_on(page, 2)
+        with page.expect_download() as caught:
+            save.click()
+        download = caught.value
+        assert download.suggested_filename == f"side-quest-wrapped-{n}.png"
+        path = tmp_path / download.suggested_filename
+        download.save_as(path)
+        with Image.open(path) as image:
+            assert (image.format, image.size) == (
+                "PNG",
+                (wrapped_image.WIDTH, wrapped_image.HEIGHT),
+            )
+    # Tapping Save is a tap, not a swipe: the deck stays on card 2.
+    expect(page.locator("[data-count]")).to_have_text("2 of 6")
+    # A swipe that starts on the button still moves the deck, and drags no link.
+    box = save.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x - 150, y, steps=5)
+    page.mouse.up()
+    expect(page.locator("[data-count]")).to_have_text("3 of 6")
     assert problems == []

@@ -24,6 +24,8 @@ markupsafe==3.0.4
     # via jinja2
 opentelemetry-api==1.45.2
     # via fastapi
+pillow==13.0.0
+    # via side-quest (pyproject.toml)
 pydantic==2.14.1
     # via fastapi
 pydantic-core==2.50.1

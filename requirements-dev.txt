@@ -47,6 +47,8 @@ packaging==26.3
     #   build
     #   pytest
     #   wheel
+pillow==13.0.0
+    # via side-quest (pyproject.toml)
 pip-tools==7.6.2
     # via side-quest (pyproject.toml)
 playwright==1.64.1
