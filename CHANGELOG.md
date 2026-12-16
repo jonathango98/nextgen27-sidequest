@@ -26,7 +26,7 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 - Why: Jonathan answered the proposal on #113 on 2026-12-16 by direct message: go with the recommendations (1a 2a 3a, and the route, column, and `CHECKIN_CLOSED` error). Late: the piece was due 2026-12-11 (PRD-054), waiting on those answers.
 - Rule IDs: GAME-020, GAME-024, GAME-027, GAME-028, DATA-014, DEC-070, AI-050
 - Status: Started
-- PR: draft
+- PR: #122
 
 ## 2026-12-13 · feat/wrapped-save-image · Claude Opus 5.5 / @OwenTjandra
 

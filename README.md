@@ -65,7 +65,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
-| `checkin.hall` Hall check-in screen with a changing code and a countdown, earliest players get the most points. Part A (scan in, tier points) merged in #113. Part B: the hall link, close time, and hall page | feat/checkin-hall-page | draft | 2026-12-16 | Claude Opus 5.5 / @marcjason2012 |
+| `checkin.hall` Hall check-in screen with a changing code and a countdown, earliest players get the most points. Part A (scan in, tier points) merged in #113. Part B: the hall link, close time, and hall page | feat/checkin-hall-page | #122 | 2026-12-16 | Claude Opus 5.5 / @marcjason2012 |
 
 ### Planned
 
