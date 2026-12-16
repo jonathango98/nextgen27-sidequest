@@ -1,8 +1,9 @@
 import io
 
+import pytest
 from PIL import Image, ImageDraw
 
-from app.services import wrapped, wrapped_image
+from app.services import churches, wrapped, wrapped_image
 from app.services.wrapped import Card
 
 # Fake data only (ENG-047): "Example Friend" stands in for another player's name.
@@ -119,3 +120,77 @@ def test_wrap_033_long_text_wraps_inside_the_margins():
     lines = wrapped_image._wrap(draw, "Example words that go on " * 10, font, room)
     assert len(lines) > 1
     assert all(draw.textlength(line, font=font) <= room for line in lines)
+
+
+# WRAP-033: names the font files can't draw. Sign-up takes any name (fake names only, ENG-047).
+
+
+def _text_font():
+    return wrapped_image._font(
+        wrapped_image.TEXT_FONT, wrapped_image.TEXT_SIZE, wrapped_image.TEXT_WEIGHT
+    )
+
+
+@pytest.mark.parametrize(
+    ("typed", "drawn"),
+    [
+        ("Hi, José.", "Hi, José."),  # the font has é: kept as typed
+        ("Hi, Zoë O'Neil-Æsa.", "Hi, Zoë O'Neil-Æsa."),
+        ("Hi, Nguyễn Đức.", "Hi, Nguyen Duc."),  # no ễ or Đ in the font: plain letters
+        ("Hi, Test😊.", "Hi, Test."),  # emoji left out
+        ("Hi, 李.", "Hi."),  # nothing of the name can be drawn
+        ("Hi, Test 李 Example.", "Hi, Test Example."),
+    ],
+)
+def test_wrap_033_picture_never_shows_a_missing_letter_box(typed, drawn):
+    assert wrapped_image._drawable(typed, _text_font()) == drawn
+
+
+def test_wrap_033_a_name_the_font_lacks_draws_like_its_plain_letters():
+    def greet(name):
+        return wrapped_image.render(Card("Example card", image_lines=(f"Hi, {name}.",)))
+
+    assert greet("Nguyễn Đức") == greet("Nguyen Duc")
+    assert greet("Test😊") == greet("Test")
+
+
+def test_wrap_033_longest_church_name_stays_clear_of_the_footer():
+    church = ("Example Church of the Longest Name " * 4)[: churches.NAME_MAX_CHARS]
+    together = Card(
+        "Together we made",
+        image_lines=(
+            "340 connections across 18 churches, among 420 players.",
+            f"{church}'s average: 55 points.",
+            f"20 from {church} played and met 9 other churches.",
+        ),
+    )
+    image = _open(wrapped_image.render(together)).convert("RGB")
+    bg = tuple(int(wrapped_image._colors()["bg"][i : i + 2], 16) for i in (1, 3, 5))
+    # Between the last words' room and the footer, nothing but the background.
+    gap = image.crop(
+        (
+            0,
+            wrapped_image.BOTTOM,
+            wrapped_image.WIDTH,
+            wrapped_image.HEIGHT - 2 * wrapped_image.MARGIN,
+        )
+    )
+    assert gap.getcolors() == [(gap.width * gap.height, bg)]
+
+
+def test_wrap_033_short_cards_start_a_third_of_the_way_down():
+    rows = wrapped_image._rows(
+        ImageDraw.Draw(Image.new("RGB", (1, 1))), _cards()[0], wrapped_image.TEXT_SIZE
+    )
+    assert (
+        wrapped_image.HEIGHT // 3 + wrapped_image._height(rows) <= wrapped_image.BOTTOM
+    )
+
+
+def test_wrap_033_a_word_longer_than_a_line_is_split_to_fit():
+    draw = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    room = wrapped_image.WIDTH - 2 * wrapped_image.MARGIN
+    word = "ExampleChurch" * 10
+    lines = wrapped_image._wrap(draw, f"20 from {word} played.", _text_font(), room)
+    assert "".join(lines).replace(" ", "") == f"20from{word}played."
+    assert all(draw.textlength(line, font=_text_font()) <= room for line in lines)
