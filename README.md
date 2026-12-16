@@ -21,7 +21,7 @@ The app is built by a small volunteer team. It is not built yet. This repo curre
 
 ## Project status
 
-Status last updated: 2026-12-13 by Claude Opus 5.5 / @OwenTjandra
+Status last updated: 2026-12-16 by Claude Opus 5.5 / @marcjason2012
 
 **Before you start anything**, check that nobody else is on it. A branch only shows up here after it merges, so also run:
 
@@ -65,7 +65,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
-| `checkin.hall` Hall check-in screen with a changing code and a countdown, earliest players get the most points | feat/checkin-hall | #113 | 2026-12-09 | Claude Opus 5.5 / @marcjason2012 |
+| `checkin.hall` Hall check-in screen with a changing code and a countdown, earliest players get the most points. Part A (scan in, tier points) merged in #113. Part B: the hall link, close time, and hall page | feat/checkin-hall-page | draft | 2026-12-16 | Claude Opus 5.5 / @marcjason2012 |
 
 ### Planned
 

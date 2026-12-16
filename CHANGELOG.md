@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-16 · feat/checkin-hall-page · Claude Opus 5.5 / @marcjason2012
+
+- What: Started part B of `checkin.hall`: the admin's hall check-in link with a close time, the new `session.checkin_closes_at` column, and the hall page with the changing code and the countdown. Part A (scanning in and tier points) merged in #113.
+- Why: Jonathan answered the proposal on #113 on 2026-12-16 by direct message: go with the recommendations (1a 2a 3a, and the route, column, and `CHECKIN_CLOSED` error). Late: the piece was due 2026-12-11 (PRD-054), waiting on those answers.
+- Rule IDs: GAME-020, GAME-024, GAME-027, GAME-028, DATA-014, DEC-070, AI-050
+- Status: Started
+- PR: draft
+
 ## 2026-12-13 · feat/wrapped-save-image · Claude Opus 5.5 / @OwenTjandra
 
 - What: Built `wrapped.save-image`. Adds Pillow 13.0.0, pinned in `pyproject.toml` and both requirements files, because WRAP-033 and DEC-048 say the server makes the Save as image file with Pillow (AI-021). Each Wrapped `Card` gets `image_lines`, the only words its picture gets besides the title: the player's own first name, own numbers, and the card 6 totals with their church's name (WRAP-032, DEC-053). Card 2's picture leaves out the first friend's name, and card 3's keeps the counts and leaves out the top verse. New `app/services/wrapped_image.py` draws a 1080x1920 PNG from only a card's title and image lines, in the main screen colors read from tokens.css (UI-001), with the same Outfit and Inter font files the pages use and the white K mark. It never reads the database. Sign-up takes any name, but the font files have Latin letters only, so a letter the font lacks becomes its plain letter (Nguyễn to Nguyen) and an emoji or Chinese character is left out, never a missing letter box. Text that doesn't fit, like a 120-letter church name twice on card 6, moves up and then shrinks to stay clear of the footer, and a word longer than a line is split. New route `GET /wrapped/card/{n}.png`, approved by Jonathan on #119 and added to `06-api-and-screens.md` with DEC-086 (API-001): a logged-in player downloads card 1 to 6 after the unlock, as an attachment with `Cache-Control: no-store`. Locked or any other card is 404. Every card has a Save as image button. Checked at 360px in Chromium and WebKit: both downloads arrive as 1080x1920 PNGs, tapping Save doesn't swipe the deck, and a swipe that starts on the button still moves the deck (the link is not draggable, or a mouse drag would drag the link instead).
