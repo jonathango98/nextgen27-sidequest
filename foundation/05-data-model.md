@@ -2,8 +2,8 @@
 
 - Status: PROPOSED (developers confirm at kickoff; constraints marked LOCKED are required whatever the final schema looks like)
 - Owner: Jonathan (@jonathango98)
-- Version: 1.11.1
-- Last updated: 2026-12-08
+- Version: 1.12.0
+- Last updated: 2026-12-16
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -81,11 +81,12 @@ This file lists the tables, their fields, and the database constraints that enfo
 | `ended_at` | timestamp, nullable | Set by "End session" (GAME-026). Takeaways open then |
 | `checkin_closed_at` | timestamp, nullable | Set when an admin closes check-in or ends the session (GAME-024, GAME-026) |
 | `checkin_opened_at` | timestamp, nullable | Set when an admin presses "Open check-in" on a session with no start time (GAME-027) |
-| `starts_at` | timestamp, nullable | Entered by an admin. Check-in closes and the server pauses the game then (GAME-024, GAME-107). Admin only, except the hall countdown (DATA-014) |
+| `starts_at` | timestamp, nullable | Entered by an admin. Check-in closes then, unless the hall check-in link set a close time, and the server pauses the game then (GAME-024, GAME-107, DEC-088). Admin only |
 | `checkin_open_minutes` | integer, nullable | Entered by an admin with the start time: check-in opens this many minutes before it (GAME-021). Required when `starts_at` is set |
+| `checkin_closes_at` | timestamp, nullable | Entered by an admin when making the hall check-in link. Check-in closes then, and the hall screen counts down to it (GAME-024, GAME-028, DEC-088). No later than `starts_at`. Admin only, except the hall countdown (DATA-014) |
 | `auto_pause_done_at` | timestamp, nullable | Set when the server handles the start time, whether or not it paused the game, so auto-pause happens once (GAME-107). A start time already past when saved counts as handled. Moving the start time later clears it |
 
-- **DATA-014** [LOCKED] The Session table holds no room names or places (SAFE-037). It holds a title, an optional start time, and how many minutes before the start check-in opens (GAME-021, GAME-107, DEC-051, DEC-057). Start times are seen only by admins, never by players. The one exception: while check-in is open, the hall screen counts down to the start time (GAME-028).
+- **DATA-014** [LOCKED] The Session table holds no room names or places (SAFE-037). It holds a title, an optional start time, and how many minutes before the start check-in opens (GAME-021, GAME-107, DEC-051, DEC-057). Start times are seen only by admins, never by players. The one exception: while check-in is open, the hall screen counts down to the close time an admin entered on the hall check-in link (GAME-028, DEC-088, was the start time).
 
 ### Connection
 

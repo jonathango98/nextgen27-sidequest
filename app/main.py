@@ -34,6 +34,7 @@ from app.routes.player import (
     scan,
     wrapped,
 )
+from app.routes.screen import checkin as screen_checkin
 from app.routes.screen import views as screen_views
 from app.routes.staff import admin_booths, admin_churches, admin_players, admin_staff
 from app.routes.staff import audit as staff_audit
@@ -150,6 +151,7 @@ def create_app() -> FastAPI:
     app.include_router(staff_console.router)
     app.include_router(staff_usher.router)
     app.include_router(screen_views.router)
+    app.include_router(screen_checkin.router)
     app.include_router(staff_sessions.router)
     app.include_router(staff_review.router)
     app.include_router(staff_audit.router)

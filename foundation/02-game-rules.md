@@ -2,8 +2,8 @@
 
 - Status: Active (each rule has its own status)
 - Owner: Jonathan (@jonathango98)
-- Version: 1.11.0
-- Last updated: 2026-12-08
+- Version: 1.12.0
+- Last updated: 2026-12-16
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -88,7 +88,7 @@ Tier size: 10 scans per tier. Config: `checkin.tier_size`.
 - **GAME-021** [LOCKED] Check-in happens before a session, not after. The check-in code goes live on its own a set number of minutes before the session's start time. An admin sets that number for each session, along with the start time (DATA-014, DEC-057). Arriving early earns the most (GAME-022).
 - **GAME-022** [PROPOSED] The first players to check in earn the most. Points follow the tier table in section 2. Config: `checkin.tier_size`, `checkin.tier_points`.
 - **GAME-023** [LOCKED] Each player can check in once per session.
-- **GAME-024** [PROPOSED] Check-in closes on its own at the close time the admin entered when making the session's hall check-in link (DEC-070, was the start time in DEC-057). An admin can still close it early by hand. End session also closes it if it is still open (GAME-026, DEC-057).
+- **GAME-024** [PROPOSED] Check-in closes on its own at the close time the admin entered when making the session's hall check-in link (DEC-070, DEC-088, was the start time in DEC-057). Before a link is made, it closes at the start time. An admin can still close it early by hand. End session also closes it if it is still open (GAME-026, DEC-057).
 - **GAME-025** [PROPOSED] Scan order is the order in which the server saves check-ins for that session. The 11th saved check-in gets tier 2 points, even if two phones scanned in the same second.
 - **GAME-026** [PROPOSED] The admin action "End session" does two things in one step: it turns the game from paused to on, and it lets players write takeaways for that session (GAME-036). It also closes that session's check-in if it is still open. It does not open check-in (DEC-057).
 - **GAME-027** [PROPOSED] A session with no start time has no automatic check-in. An admin opens it by hand with "Open check-in". It stays open until an admin closes it, ends the session, or the close time on its hall check-in link passes (DEC-057, DEC-070).

@@ -1,0 +1,27 @@
+{# GAME-020, GAME-028, DEC-088: the hall check-in view. It asks for itself again when the code
+   changes, and again after retry_seconds if that fails (DEC-031). Only while check-in is open and
+   the game is on does it show the code and the countdown to the close time. #}
+{% set notes = {
+  "soon": "Check-in opens soon.",
+  "closed": "Check-in is closed.",
+  "paused": "The game is paused. Check-in waits until it's back on.",
+  "off": "Side Quest is offline.",
+} %}
+<main id="hall-checkin" class="screen-view hall{% if view == 'open' %} hall-open{% endif %}" data-hall="{{ view }}"
+      hx-get="{{ self_url }}" hx-trigger="load delay:{{ refresh_seconds }}s, htmx:afterRequest[!detail.successful] delay:{{ retry_seconds }}s" hx-swap="outerHTML">
+  {% if view == "open" %}
+    <div class="hall-qr">{{ qr_svg }}</div>
+    <div class="hall-side">
+      <h1 class="screen-title">check in.</h1>
+      <p class="hall-session">{{ title }}</p>
+      <p class="screen-note">Check-in closes in</p>
+      {# A timer, not a live region: a screen reader would read it every second. #}
+      <p class="hall-countdown" role="timer" data-countdown data-seconds="{{ seconds_left }}">{{ countdown }}</p>
+      <p class="screen-note">Scan with Side Quest. The first to check in earn the most.</p>
+    </div>
+  {% else %}
+    <h1 class="screen-title">check in.</h1>
+    <p class="hall-session">{{ title }}</p>
+    <p class="screen-note">{{ notes[view] }}</p>
+  {% endif %}
+</main>
