@@ -174,7 +174,7 @@ a[aria-current="page"] .admin-side-count {
 .stack:has(> .dash) {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(var(--review-card-min), 1fr);
-  grid-template-rows: auto auto auto 1fr;
+  grid-template-rows: auto auto auto auto 1fr;
   gap: var(--admin-gap);
   align-items: start;
 }
@@ -226,6 +226,11 @@ a[aria-current="page"] .admin-side-count {
 .stack:has(> .dash) > #blind-boxes {
   grid-column: 2;
   grid-row: 4;
+}
+
+.stack:has(> .dash) > #wrapped {
+  grid-column: 2;
+  grid-row: 5;
 }
 
 .dash-head {
