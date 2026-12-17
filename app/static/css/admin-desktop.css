@@ -1,4 +1,4 @@
-/* Admin pages on a laptop (UI-060, DEC-086).
+/* Admin pages on a laptop (UI-060, DEC-087).
    Only admin pages load this file, with media="(min-width: ui.admin_desktop_min_px)", so phones and
    narrow windows never use it (UI-002) and player pages never download it (UI-004).
    The page markup is the phone markup: this file only lays it out wider. */
