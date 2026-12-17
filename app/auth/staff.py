@@ -54,6 +54,8 @@ def require_role(page: str) -> Callable[[Request], CurrentStaff]:
         staff = get_current_staff(request)
         if staff.role not in allowed:
             raise WrongRole
+        # UI-060: the page frame shows the admin menu only for a staff member this check let in.
+        request.state.staff = staff
         return staff
 
     return check
