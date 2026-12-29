@@ -2,7 +2,7 @@
 #
 # Status: Active
 # Owner: Jonathan (@jonathango98)
-# Version: 2.7.1
+# Version: 2.8.0
 # Last updated: 2026-12-28
 # Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 #
@@ -852,6 +852,23 @@ pieces:
     safety_review: false
     rules: [WRAP-032, WRAP-033]
     learn: how an image is made from a page
+
+  - id: wrapped.loading
+    feature: wrapped
+    what: The first time you open Wrapped, a short "Wrapping things up for you" screen plays before your cards are ready to open. It also keeps the app fast, because phones ask for their cards at slightly different moments.
+    try_it:
+      - On a phone at the PR preview, log in as Test Admin and unlock Wrapped, then open Wrapped as Test Player 1. You should see the loading screen with a filling bar.
+      - Wait a few seconds. A button to open your Wrapped should appear, and tapping it should show the Welcome card.
+      - Close Wrapped and open it again. The cards should show right away, with no loading screen.
+      - Turn on Reduce Motion in the phone settings and open Wrapped in a private window. The words should still change, but nothing should move.
+    needs: [wrapped.cards]
+    open: []
+    area: player-app
+    size: M
+    level: medium
+    safety_review: false
+    rules: [WRAP-034, UI-055]
+    learn: how a loading screen can spread out the work a server has to do
 
   # Conference recap screen
   - id: recap.screen

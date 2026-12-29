@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-28 · feat/wrapped-loading · Claude Opus 5.6 / @jonathango98
+
+- What: Started. A short loading screen the first time a phone opens Wrapped, so 300 phones don't all ask for their cards in the same second.
+- Why: In the load test, everyone opening Wrapped at once took up to about 5 seconds.
+- Rule IDs: WRAP-034, DEC-091
+- Status: Started
+- PR: draft
+
 ## 2026-12-28 · chore/load-test-game-day · Claude Opus 5.6 / @jonathango98
 
 - What: The load test now acts out a whole game day (ARCH-072): the join rush, My Code polling, scans, icebreakers, every player page, hall check-in, a paused session, takeaways, and everyone opening Wrapped at once, while ushers, admins, and screens work. Each group passes or fails on its own. `--scale` changes the number of players. New `load_test` numbers in `game-config.yaml` (1.13.0), ARCH-072 in 04 (1.13.0), DEC-089 in 13 (1.47.0), and the piece's text in `feature-tree.yaml` (2.7.1). Adds `zxing-cpp` 3.2.3, dev only, to read the QR pictures. Result for 300 players on the PR 123 preview: 0 of 95,625 requests failed and p95 was 340 ms, but Wrapped (p95 9.9 s) and Home at the pause (p95 2.4 s) were over the 500 ms target. That was before the speed changes below.

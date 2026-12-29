@@ -2,7 +2,7 @@
 #
 # Status: Active
 # Owner: Jonathan (@jonathango98)
-# Version: 1.13.0
+# Version: 1.14.0
 # Last updated: 2026-12-28
 # Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 #
@@ -109,6 +109,8 @@ wrapped:
   unlock: admin_manual                # WRAP-002 LOCKED: an admin unlocks Wrapped on Sunday right after results
   church_recap: true                  # WRAP-030 PROPOSED: church counts on card 6 for every player, no new login
   play_style_tie_order: [connector, explorer, journalist]  # WRAP-017 PROPOSED: play style tie order
+  loading_min_seconds: 3              # WRAP-034 PROPOSED (DEC-091): shortest first-time loading screen
+  loading_max_seconds: 8              # WRAP-034 PROPOSED (DEC-091): longest. Each phone gets a random wait between the two
 
 event:
   end_date: "2027-03-07"              # PRD-022 PROPOSED: last day of the event, in the venue timezone (organizers)

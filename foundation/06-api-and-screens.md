@@ -2,8 +2,8 @@
 
 - Status: PROPOSED (developers confirm at kickoff)
 - Owner: Jonathan (@jonathango98)
-- Version: 1.17.0
-- Last updated: 2026-12-16
+- Version: 1.18.0
+- Last updated: 2026-12-28
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -47,7 +47,7 @@ This file lists every route, how HTMX is used, the error codes, and every screen
 | POST | `/journal/{id}/visibility` | Change who can read your own takeaway. Refused while paused or off | GAME-031, DEC-076 |
 | GET | `/summary` | Shared takeaways grouped by session (signed-in only) | SAFE-017 |
 | GET | `/box` | Open Box: blind boxes earned, claimed, claimable, how to claim | GAME-073 |
-| GET | `/wrapped` | Wrapped cards (after unlock) | WRAP-002 |
+| GET | `/wrapped` | Wrapped cards (after unlock). The first time on a phone, the loading screen, which then asks for the cards here. `?open=1` skips it | WRAP-002, WRAP-034 |
 | GET | `/wrapped/card/{n}.png` | Save one of your own Wrapped cards as a picture (after unlock) | WRAP-032, WRAP-033 |
 
 ### Usher
