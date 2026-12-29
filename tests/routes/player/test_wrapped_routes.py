@@ -242,7 +242,7 @@ def test_wrap_034_first_open_gets_a_loading_screen_then_the_cards(client, db_pat
     waits = set()
     for _ in range(20):
         html = client.get("/wrapped").text
-        assert "Wrapping things up for you" in html
+        assert "wrapping things up for you" in html
         assert "Hi, Test." not in html  # no cards yet
         wait = int(re.search(r"load delay:(\d+)ms", html)[1])
         low, high = cfg["loading_min_seconds"], cfg["loading_max_seconds"]
@@ -265,7 +265,7 @@ def test_wrap_034_link_without_javascript_opens_the_cards(client, db_path):
 
 def test_wrap_002_locked_has_no_loading_screen_and_is_not_remembered(client):
     client.cookies.clear()
-    assert "Wrapping things up" not in client.get("/wrapped").text
+    assert "wrapping things up" not in client.get("/wrapped").text
     for headers in ({}, {"HX-Request": "true"}):
         response = client.get("/wrapped?open=1", headers=headers)
         assert NOTE in response.text

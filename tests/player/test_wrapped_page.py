@@ -324,11 +324,13 @@ def test_wrap_034_loading_screen_plays_then_a_tap_opens_the_cards(
     page.emulate_media(reduced_motion=motion)
     page.goto(f"{live_server}/wrapped")
     expect(
-        page.get_by_role("heading", name="Wrapping things up for you")
+        page.get_by_role("heading", name="wrapping things up for you")
     ).to_be_visible()
-    button = page.get_by_role("button", name="Open your Wrapped")
+    button = page.get_by_role("button", name="Open Wrapped")
     expect(button).to_have_count(0)  # hidden until the cards are here
-    moving = page.locator(".wrapped-gift").evaluate("e => e.getAnimations().length")
+    moving = page.locator(".wrapped-loading-fill").evaluate(
+        "e => e.getAnimations().length"
+    )
     assert (moving > 0) == (motion == "no-preference")  # UI-055
     line = page.locator("[data-wrapped-line]")
     first = line.inner_text()
@@ -366,7 +368,7 @@ def test_wrap_034_a_failed_try_is_repeated(
 
     page.route("**/wrapped", fail_once)
     page.goto(f"{live_server}/wrapped")
-    button = page.get_by_role("button", name="Open your Wrapped")
+    button = page.get_by_role("button", name="Open Wrapped")
     retry = CONFIG["qr"]["poll_retry_seconds"]
     longest = (CONFIG["wrapped"]["loading_max_seconds"] + retry + 5) * 1000
     expect(button).to_be_visible(timeout=longest)

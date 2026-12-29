@@ -80,7 +80,7 @@
   // WRAP-034: the first-time loading screen. HTMX puts the cards in a hidden box after the wait.
   // Then the button shows, and a tap opens them.
   var LINE_MS = 1800;
-  var FADE_MS = 350;
+  var FADE_MS = 380; // --motion-enter
   var LINES = [
     "cutting the paper…",
     "finding the tape…",
@@ -113,7 +113,6 @@
       clearInterval(timer);
       screen.classList.add("is-ready");
       open.hidden = false;
-      open.focus({ preventScroll: true });
     });
     open.addEventListener("click", function () {
       screen.remove();

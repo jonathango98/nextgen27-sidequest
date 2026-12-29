@@ -1822,46 +1822,23 @@ a.menu-item {
   }
 }
 
-/* WRAP-034: the first-time loading screen. The gift bounces, the lines change, and the bar fills. */
+/* WRAP-034: the first-time loading screen, on the Welcome card. The lines change and the bar fills. */
 .wrapped-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-5);
-  min-height: 60vh;
-  min-height: 60dvh;
   margin-bottom: var(--space-4);
-  padding: var(--space-5);
-  border-radius: var(--radius-card);
-  color: var(--color-on-accent);
-  background: var(--color-accent);
-  text-align: center;
 }
 
-.wrapped-loading h1,
-.wrapped-loading p {
-  margin: 0;
-}
-
-.wrapped-loading h1 {
+.wrapped-loading .wrapped-card-title {
   text-wrap: balance; /* no single word on the last line */
 }
 
 .wrapped-loading .progress-track,
 .wrapped-loading .button {
   width: 100%;
-}
-
-.wrapped-gift {
-  font-size: var(--font-size-score-hero);
-  line-height: 1;
-  animation: wrapped-bounce 1.4s ease-in-out infinite;
+  margin-top: var(--space-4);
 }
 
 .wrapped-line {
-  font-size: var(--font-size-button);
-  transition: opacity 350ms;
+  transition: opacity var(--motion-enter);
 }
 
 .wrapped-line.is-changing {
@@ -1880,16 +1857,6 @@ a.menu-item {
 .wrapped-loading.is-ready .wrapped-line,
 .wrapped-loading.is-ready .progress-track {
   display: none;
-}
-
-@keyframes wrapped-bounce {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(calc(var(--space-4) * -1));
-  }
 }
 
 @keyframes wrapped-fill {

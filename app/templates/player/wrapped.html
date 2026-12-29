@@ -6,14 +6,13 @@
   {% if loading_ms %}
     {# WRAP-034, DEC-091: the first time on this phone. The server picks a random wait, so phones ask
        for their cards at different moments. If that fails, ask again after retry_seconds (DEC-031). #}
-    <section class="wrapped-loading" data-wrapped-loading>
-      <h1>Wrapping things up for you</h1>
-      <div class="wrapped-gift" aria-hidden="true">🎁</div>
+    <section class="wrapped-card wrapped-card-welcome wrapped-loading" data-wrapped-loading>
+      <h1 class="wrapped-card-title">wrapping things up for you.</h1>
       {# Only the title and the button are read aloud, not every line. #}
       <p class="wrapped-line" aria-hidden="true" data-wrapped-line>cutting the paper…</p>
       <div class="progress-track" aria-hidden="true"><div class="wrapped-loading-fill" style="animation-duration: {{ loading_ms }}ms"></div></div>
-      <button class="button" type="button" data-wrapped-open hidden>Open your Wrapped</button>
-      <noscript><a class="button" href="/wrapped?open=1">Open your Wrapped</a></noscript>
+      <div role="status"><button class="button" type="button" data-wrapped-open hidden>Open Wrapped</button></div>
+      <noscript><a class="button" href="/wrapped?open=1">Open Wrapped</a></noscript>
     </section>
     <div data-wrapped-cards hidden hx-get="/wrapped" hx-trigger="load delay:{{ loading_ms }}ms, htmx:afterRequest[!detail.successful] delay:{{ retry_seconds }}s"></div>
     <a class="button button-secondary" href="/">Close</a>
