@@ -22,11 +22,11 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ## 2026-12-28 · chore/load-test-game-day · Claude Opus 5.6 / @jonathango98
 
-- What: Started. The load test will act out a whole game day: scans, answers, check-in, journals, Wrapped, ushers, admins, and screens, not only joining and My Code.
-- Why: Jonathan asked to stress test the app the way it will be used at the event.
-- Rule IDs: ARCH-070, ARCH-071, ARCH-072, ARCH-074, AI-013, AI-021
-- Status: Started
-- PR: draft
+- What: The load test now acts out a whole game day (ARCH-072): the join rush, My Code polling, scans, icebreakers, every player page, hall check-in, a paused session, takeaways, and everyone opening Wrapped at once, while ushers, admins, and screens work. Each group passes or fails on its own. `--scale` changes the number of players. New `load_test` numbers in `game-config.yaml` (1.13.0), ARCH-072 in 04 (1.13.0), DEC-089 in 13 (1.47.0), and the piece's text in `feature-tree.yaml` (2.7.1). Adds `zxing-cpp` 3.2.3, dev only, to read the QR pictures. Result for 300 players on the PR 123 preview: 0 of 95,625 requests failed and p95 was 340 ms, but Wrapped (p95 9.9 s) and Home at the pause (p95 2.4 s) were over the 500 ms target. No app code changed.
+- Why: Jonathan asked to simulate the event to stress test the app. The old test skipped the My Code incoming poll, the busiest request.
+- Rule IDs: ARCH-070, ARCH-071, ARCH-072, ARCH-074, AI-013, AI-021, AI-042, DEC-089, ENG-087, SAFE-030
+- Status: In progress
+- PR: #123
 
 ## 2026-12-09 · feat/admin-desktop · Claude Opus 5.5 / @jonathango98
 
