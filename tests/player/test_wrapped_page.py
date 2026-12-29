@@ -63,11 +63,11 @@ def test_wrap_002_admin_unlocks_and_player_swipes_the_cards_at_min_width(
     problems = _problems(page)
 
     # WRAP-002: locked, the link shows only the note, even at a card's address.
-    page.goto(f"{live_server}/wrapped")
+    page.goto(f"{live_server}/wrapped?open=1")
     expect(page.get_by_text(NOTE)).to_be_visible()
     _fits(page)
     page.screenshot(path=tmp_path / "wrapped-locked.png", full_page=True)
-    page.goto(f"{live_server}/wrapped#card-3")
+    page.goto(f"{live_server}/wrapped?open=1#card-3")
     expect(page.get_by_text(NOTE)).to_be_visible()
     expect(page.locator(".wrapped-card")).to_have_count(0)
 
@@ -93,7 +93,7 @@ def test_wrap_002_admin_unlocks_and_player_swipes_the_cards_at_min_width(
     page.screenshot(path=tmp_path / "admin-wrapped-open.png", full_page=True)
 
     # WRAP-010: the player lands on the Welcome card.
-    page.goto(f"{live_server}/wrapped")
+    page.goto(f"{live_server}/wrapped?open=1")
     expect(_card(page, 1)).to_contain_text("NextGen 2027 Wrapped")
     expect(_card(page, 1)).to_contain_text("Hi, Test.")
     expect(_card(page, 1)).to_be_in_viewport()
@@ -117,7 +117,7 @@ def test_wrap_002_admin_unlocks_and_player_swipes_the_cards_at_min_width(
     page.screenshot(path=tmp_path / "wrapped-card-3.png", full_page=True)
 
     # A reload stays on the same card, and the last card has no Next.
-    page.goto(f"{live_server}/wrapped#card-6")
+    page.goto(f"{live_server}/wrapped?open=1#card-6")
     page.reload()
     expect(page.locator("[data-count]")).to_have_text("6 of 6")
     expect(page.get_by_role("button", name="Next")).to_be_disabled()
@@ -141,7 +141,7 @@ def test_ui_055_reduce_motion_changes_cards_with_no_slide(
     conn.close()
     problems = _problems(page)
     page.emulate_media(reduced_motion="reduce")
-    page.goto(f"{live_server}/wrapped")
+    page.goto(f"{live_server}/wrapped?open=1")
     deck = page.locator("[data-deck]")
     assert deck.evaluate("d => getComputedStyle(d).transitionDuration") == "0s"
     page.get_by_role("button", name="Next").click()
@@ -167,13 +167,13 @@ def test_wrap_010_stat_cards_show_the_players_numbers_at_min_width(
     ).fetchone()[0]
     conn.close()
     problems = _problems(page)
-    page.goto(f"{live_server}/wrapped#card-2")
+    page.goto(f"{live_server}/wrapped?open=1#card-2")
     expect(page.locator("[data-count]")).to_have_text("2 of 6")
     people = "1 person" if met == 1 else f"{met} people"
     expect(_card(page, 2)).to_contain_text(f"You met {people} from ")
     expect(_card(page, 2)).to_contain_text("Test was your first new friend.")
     for n in (2, 4, 5, 6):
-        page.goto(f"{live_server}/wrapped#card-{n}")
+        page.goto(f"{live_server}/wrapped?open=1#card-{n}")
         page.reload()
         _settled_on(page, n)
         # WRAP-031: every card says something, and never a zero or a blank.
@@ -242,7 +242,7 @@ def test_wrap_012_collection_card_fits_the_longest_verse_at_min_width(
     conn.execute("UPDATE game_state SET wrapped_unlocked = 1 WHERE id = 1")
     conn.close()
     problems = _problems(page)
-    page.goto(f"{live_server}/wrapped#card-3")
+    page.goto(f"{live_server}/wrapped?open=1#card-3")
     _settled_on(page, 3)
     card = _card(page, 3)
     # Other browser tests share this database, so the counts come from it (WRAP-012).
@@ -278,7 +278,7 @@ def test_wrap_033_save_as_image_downloads_the_card_on_screen(
     conn.execute("UPDATE game_state SET wrapped_unlocked = 1 WHERE id = 1")
     conn.close()
     problems = _problems(page)
-    page.goto(f"{live_server}/wrapped")
+    page.goto(f"{live_server}/wrapped?open=1")
     save = page.get_by_role("link", name="Save as image")
     # Only the card on screen can be tapped (the others are inert), so one link at a time.
     expect(save).to_have_count(1)
@@ -311,3 +311,63 @@ def test_wrap_033_save_as_image_downloads_the_card_on_screen(
     page.mouse.up()
     expect(page.locator("[data-count]")).to_have_text("3 of 6")
     assert problems == []
+
+
+@pytest.mark.parametrize("motion", ["no-preference", "reduce"])
+def test_wrap_034_loading_screen_plays_then_a_tap_opens_the_cards(
+    page: Page, live_server, test_db_path, browser_name, tmp_path, locked_again, motion
+):
+    conn = connect(test_db_path)
+    conn.execute("UPDATE game_state SET wrapped_unlocked = 1 WHERE id = 1")
+    conn.close()
+    problems = _problems(page)
+    page.emulate_media(reduced_motion=motion)
+    page.goto(f"{live_server}/wrapped")
+    expect(
+        page.get_by_role("heading", name="Wrapping things up for you")
+    ).to_be_visible()
+    button = page.get_by_role("button", name="Open your Wrapped")
+    expect(button).to_have_count(0)  # hidden until the cards are here
+    moving = page.locator(".wrapped-gift").evaluate("e => e.getAnimations().length")
+    assert (moving > 0) == (motion == "no-preference")  # UI-055
+    line = page.locator("[data-wrapped-line]")
+    first = line.inner_text()
+    expect(line).not_to_have_text(first)
+    _fits(page)
+    page.screenshot(path=tmp_path / f"loading-{browser_name}-{motion}.png")
+
+    longest = (CONFIG["wrapped"]["loading_max_seconds"] + 5) * 1000
+    expect(button).to_be_visible(timeout=longest)
+    assert _card(page, 1).is_hidden()  # still a surprise until the tap
+    _fits(page)
+    page.screenshot(path=tmp_path / f"loading-{browser_name}-{motion}-ready.png")
+    button.click()
+    expect(_card(page, 1)).to_contain_text("Hi, Test.")
+    expect(_card(page, 1)).to_be_in_viewport()
+    page.get_by_role("button", name="Next").click()
+    expect(page.locator("[data-count]")).to_have_text("2 of 6")
+    _fits(page)
+    assert problems == []
+
+
+def test_wrap_034_a_failed_try_is_repeated(
+    page: Page, live_server, test_db_path, locked_again
+):
+    conn = connect(test_db_path)
+    conn.execute("UPDATE game_state SET wrapped_unlocked = 1 WHERE id = 1")
+    conn.close()
+    tries = []
+
+    def fail_once(route):
+        if "hx-request" not in route.request.headers:
+            return route.continue_()
+        tries.append(1)
+        return route.fulfill(status=503) if len(tries) == 1 else route.continue_()
+
+    page.route("**/wrapped", fail_once)
+    page.goto(f"{live_server}/wrapped")
+    button = page.get_by_role("button", name="Open your Wrapped")
+    retry = CONFIG["qr"]["poll_retry_seconds"]
+    longest = (CONFIG["wrapped"]["loading_max_seconds"] + retry + 5) * 1000
+    expect(button).to_be_visible(timeout=longest)
+    assert len(tries) == 2

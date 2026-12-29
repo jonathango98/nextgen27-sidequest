@@ -74,6 +74,7 @@ ADMIN_PAGES = (
 
 CHURCH_OPTION = re.compile(r'<option value="(\d+)"')
 REFRESH = re.compile(r"load delay:(\d+)s")
+WRAPPED_WAIT = re.compile(r"load delay:(\d+)ms")
 INCOMING = re.compile(r'hx-get="(/code/incoming\?since=\d+)"')
 SVG = re.compile(r'<svg[^>]*class="segno".*?</svg>', re.DOTALL)
 STATIC = re.compile(r'(?:href|src)="(/static/[^"]+)"')
@@ -451,7 +452,15 @@ class Player(Device):
 
     async def open_wrapped(self) -> None:
         self.phase = "wrapped"
-        page = await self.get("/wrapped", check=lambda r: "/wrapped/card/" in r.text)
+        page = await self.get("/wrapped", "/wrapped loading")
+        if page is None:
+            return
+        # WRAP-034: the first time, the page waits a random moment, then asks for the cards.
+        wait = WRAPPED_WAIT.search(page.text)
+        await asyncio.sleep(int(wait[1]) / 1000 if wait else 0)
+        page = await self.get(
+            "/wrapped", headers=HTMX, check=lambda r: "/wrapped/card/" in r.text
+        )
         if page is not None:
             cards = re.findall(r"/wrapped/card/\d+\.png", page.text)
             await self.get(random.choice(cards), "/wrapped/card/{n}.png")
