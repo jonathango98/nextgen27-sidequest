@@ -1845,6 +1845,12 @@ a.menu-item {
   opacity: 0;
 }
 
+/* One dot, two dots, three dots. The hidden dots keep their place, so nothing shifts. */
+.wrapped-dots {
+  display: inline-block;
+  animation: wrapped-dots 1.2s steps(1) infinite;
+}
+
 .wrapped-loading-fill {
   height: 100%;
   border-radius: var(--radius-pill);
@@ -1857,6 +1863,18 @@ a.menu-item {
 .wrapped-loading.is-ready .wrapped-line,
 .wrapped-loading.is-ready .progress-track {
   display: none;
+}
+
+@keyframes wrapped-dots {
+  0% {
+    clip-path: inset(0 66.6% 0 0);
+  }
+  33% {
+    clip-path: inset(0 33.3% 0 0);
+  }
+  66% {
+    clip-path: none;
+  }
 }
 
 @keyframes wrapped-fill {

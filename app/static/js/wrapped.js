@@ -82,15 +82,15 @@
   var LINE_MS = 1800;
   var FADE_MS = 380; // --motion-enter
   var LINES = [
-    "cutting the paper…",
-    "finding the tape…",
-    "counting new friends…",
-    "folding the corners…",
-    "untangling the ribbon…",
-    "replaying high fives…",
-    "picking the perfect bow…",
-    "writing your name tag…",
-    "sneaking in confetti…",
+    "cutting the paper",
+    "finding the tape",
+    "counting new friends",
+    "folding the corners",
+    "untangling the ribbon",
+    "replaying high fives",
+    "picking the perfect bow",
+    "writing your name tag",
+    "sneaking in confetti",
   ];
 
   function load(screen) {
@@ -100,11 +100,11 @@
     var n = Math.floor(Math.random() * LINES.length);
     line.textContent = LINES[n];
     var timer = setInterval(function () {
-      line.classList.add("is-changing");
+      line.parentNode.classList.add("is-changing");
       setTimeout(function () {
         n = (n + 1) % LINES.length;
         line.textContent = LINES[n];
-        line.classList.remove("is-changing");
+        line.parentNode.classList.remove("is-changing");
       }, FADE_MS);
     }, LINE_MS);
 

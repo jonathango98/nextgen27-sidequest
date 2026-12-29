@@ -9,7 +9,7 @@
     <section class="wrapped-card wrapped-card-welcome wrapped-loading" data-wrapped-loading>
       <h1 class="wrapped-card-title">wrapping things up for you.</h1>
       {# Only the title and the button are read aloud, not every line. #}
-      <p class="wrapped-line" aria-hidden="true" data-wrapped-line>cutting the paper…</p>
+      <p class="wrapped-line" aria-hidden="true"><span data-wrapped-line>cutting the paper</span><span class="wrapped-dots">...</span></p>
       <div class="progress-track" aria-hidden="true"><div class="wrapped-loading-fill" style="animation-duration: {{ loading_ms }}ms"></div></div>
       <div role="status"><button class="button" type="button" data-wrapped-open hidden>Open Wrapped</button></div>
       <noscript><a class="button" href="/wrapped?open=1">Open Wrapped</a></noscript>

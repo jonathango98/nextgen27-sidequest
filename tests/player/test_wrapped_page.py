@@ -332,6 +332,12 @@ def test_wrap_034_loading_screen_plays_then_a_tap_opens_the_cards(
         "e => e.getAnimations().length"
     )
     assert (moving > 0) == (motion == "no-preference")  # UI-055
+    dots = page.locator(".wrapped-dots")
+    clips = set()
+    for _ in range(15):  # one full round of one, two, three dots
+        clips.add(dots.evaluate("e => getComputedStyle(e).clipPath"))
+        page.wait_for_timeout(100)
+    assert len(clips) == (3 if motion == "no-preference" else 1)
     line = page.locator("[data-wrapped-line]")
     first = line.inner_text()
     expect(line).not_to_have_text(first)
