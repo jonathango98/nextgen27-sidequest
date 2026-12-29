@@ -3,38 +3,28 @@
 {% block title %}Wrapped · Side Quest{% endblock %}
 
 {% block content %}
-  {% if not cards %}
+  {% if loading_ms %}
+    {# WRAP-034, DEC-091: the first time on this phone. The server picks a random wait, so phones ask
+       for their cards at different moments. If that fails, ask again after retry_seconds (DEC-031). #}
+    <section class="wrapped-card wrapped-card-welcome wrapped-loading" data-wrapped-loading>
+      <h1 class="wrapped-card-title">wrapping things up for you.</h1>
+      {# Only the title and the button are read aloud, not every line. #}
+      <p class="wrapped-line" aria-hidden="true"><span data-wrapped-line>cutting the paper</span><span class="wrapped-dots">...</span></p>
+      <div class="progress-track" aria-hidden="true"><div class="wrapped-loading-fill" style="animation-duration: {{ loading_ms }}ms"></div></div>
+      <div role="status"><button class="button" type="button" data-wrapped-open hidden>Open Wrapped</button></div>
+      <noscript><a class="button" href="/wrapped?open=1">Open Wrapped</a></noscript>
+    </section>
+    <div data-wrapped-cards hidden hx-get="/wrapped" hx-trigger="load delay:{{ loading_ms }}ms, htmx:afterRequest[!detail.successful] delay:{{ retry_seconds }}s"></div>
+    <a class="button button-secondary" href="/">Close</a>
+    <script src="{{ static_url('js/wrapped.js') }}" defer></script>
+  {% elif not cards %}
     <h1>wrapped.</h1>
     {# WRAP-002: until an admin unlocks Wrapped, the server sends only this note, never a card. #}
     <p>Your Wrapped unlocks on Sunday.</p>
     <a class="button button-secondary" href="/">Close</a>
   {% else %}
     <h1 class="visually-hidden">wrapped.</h1>
-    {# WRAP-010: six cards in order. Without JavaScript they stack down the page (API-007), and
-       #card-2 and so on still jump to a card. wrapped.js turns them into a deck you swipe. #}
-    <section class="wrapped" data-wrapped aria-roledescription="carousel" aria-label="Your Wrapped">
-      <ol class="wrapped-deck" data-deck>
-        {% for card in cards %}
-          <li class="wrapped-card{% if loop.first %} wrapped-card-welcome{% endif %}" id="card-{{ loop.index }}"
-              aria-roledescription="slide" aria-label="{{ loop.index }} of {{ cards | length }}">
-            <h2 class="wrapped-card-title">{{ card.title }}</h2>
-            {% for line in card.lines %}<p>{{ line }}</p>{% endfor %}
-            {# WRAP-012: the top verse's words, from the same Bible text as the icebreaker. #}
-            {% if card.quote %}<p class="wrapped-quote">{{ card.quote }}</p>{% endif %}
-            {# WRAP-033, DEC-086: the server makes the picture. It leaves out other people's names and
-               the top verse (WRAP-032), so it can differ from what this card shows. Not draggable, so a
-               swipe that starts on it still moves the deck instead of dragging the link. #}
-            <a class="button button-secondary wrapped-save" href="/wrapped/card/{{ loop.index }}.png"
-               download="side-quest-wrapped-{{ loop.index }}.png" draggable="false">Save as image</a>
-          </li>
-        {% endfor %}
-      </ol>
-      <div class="wrapped-nav" data-nav hidden>
-        <button class="button button-secondary" type="button" data-prev>Back</button>
-        <p class="wrapped-count" data-count aria-live="polite">1 of {{ cards | length }}</p>
-        <button class="button button-secondary" type="button" data-next>Next</button>
-      </div>
-    </section>
+    {% include "player/partials/wrapped_deck.html" %}
     <a class="button button-secondary" href="/">Close</a>
     <script src="{{ static_url('js/wrapped.js') }}" defer></script>
   {% endif %}

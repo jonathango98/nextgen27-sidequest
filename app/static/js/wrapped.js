@@ -77,6 +77,52 @@
     });
   }
 
+  // WRAP-034: the first-time loading screen. HTMX puts the cards in a hidden box after the wait.
+  // Then the button shows, and a tap opens them.
+  var LINE_MS = 1800;
+  var FADE_MS = 380; // --motion-enter
+  var LINES = [
+    "cutting the paper",
+    "finding the tape",
+    "counting new friends",
+    "folding the corners",
+    "untangling the ribbon",
+    "replaying high fives",
+    "picking the perfect bow",
+    "writing your name tag",
+    "sneaking in confetti",
+  ];
+
+  function load(screen) {
+    var cards = document.querySelector("[data-wrapped-cards]");
+    var line = screen.querySelector("[data-wrapped-line]");
+    var open = screen.querySelector("[data-wrapped-open]");
+    var n = Math.floor(Math.random() * LINES.length);
+    line.textContent = LINES[n];
+    var timer = setInterval(function () {
+      line.parentNode.classList.add("is-changing");
+      setTimeout(function () {
+        n = (n + 1) % LINES.length;
+        line.textContent = LINES[n];
+        line.parentNode.classList.remove("is-changing");
+      }, FADE_MS);
+    }, LINE_MS);
+
+    cards.addEventListener("htmx:afterSwap", function () {
+      if (!cards.querySelector("[data-wrapped]")) return; // an error, so HTMX asks again
+      clearInterval(timer);
+      screen.classList.add("is-ready");
+      open.hidden = false;
+    });
+    open.addEventListener("click", function () {
+      screen.remove();
+      cards.hidden = false;
+      wire(cards.querySelector("[data-wrapped]"));
+    });
+  }
+
   var root = document.querySelector("[data-wrapped]");
   if (root) wire(root);
+  var loading = document.querySelector("[data-wrapped-loading]");
+  if (loading) load(loading);
 })();

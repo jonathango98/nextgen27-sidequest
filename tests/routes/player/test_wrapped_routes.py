@@ -1,6 +1,7 @@
 """GET /wrapped and the card pictures, before and after the unlock (WRAP-002, WRAP-010, WRAP-033)."""
 
 import io
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +10,7 @@ from PIL import Image
 from app.auth.current import CurrentPlayer, get_current_player
 from app.db import connect
 from app.main import create_app
+from app.routes.player.wrapped import OPENED_COOKIE
 from app.services import wrapped, wrapped_image
 from app.services.game_state import set_state
 from app.services.wrapped import Card
@@ -33,6 +35,8 @@ def client(db_path):
     app.dependency_overrides[get_current_player] = lambda: FAKE_PLAYER
     with TestClient(app) as c:
         app.state.db_path = db_path
+        # A phone that has opened Wrapped before, so it goes straight to the cards (WRAP-034).
+        c.cookies.set(OPENED_COOKIE, "1")
         yield c
 
 
@@ -229,3 +233,40 @@ def test_wrap_032_picture_leaves_out_the_first_friends_name(client, db_path):
         Card("People you met", image_lines=("You met 1 person from 1 church.",))
     )
     assert client.get("/wrapped/card/2.png").content == expected
+
+
+def test_wrap_034_first_open_gets_a_loading_screen_then_the_cards(client, db_path):
+    _unlock(db_path)
+    client.cookies.clear()
+    cfg = client.app.state.config["wrapped"]
+    waits = set()
+    for _ in range(20):
+        html = client.get("/wrapped").text
+        assert "wrapping things up for you" in html
+        assert "Hi, Test." not in html  # no cards yet
+        wait = int(re.search(r"load delay:(\d+)ms", html)[1])
+        low, high = cfg["loading_min_seconds"], cfg["loading_max_seconds"]
+        assert low * 1000 <= wait <= high * 1000
+        waits.add(wait)
+    assert len(waits) > 1  # phones spread out
+
+    cards = client.get("/wrapped", headers={"HX-Request": "true"})
+    assert cards.text.count('<li class="wrapped-card') == 6
+    assert "<html" not in cards.text  # API-002: only the cards
+    assert OPENED_COOKIE in cards.headers["set-cookie"]
+
+
+def test_wrap_034_link_without_javascript_opens_the_cards(client, db_path):
+    _unlock(db_path)
+    client.cookies.clear()
+    assert 'href="/wrapped?open=1"' in client.get("/wrapped").text
+    assert "Hi, Test." in client.get("/wrapped?open=1").text
+
+
+def test_wrap_002_locked_has_no_loading_screen_and_is_not_remembered(client):
+    client.cookies.clear()
+    assert "wrapping things up" not in client.get("/wrapped").text
+    for headers in ({}, {"HX-Request": "true"}):
+        response = client.get("/wrapped?open=1", headers=headers)
+        assert NOTE in response.text
+        assert "set-cookie" not in response.headers

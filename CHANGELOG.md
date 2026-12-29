@@ -20,6 +20,14 @@ Humans working without an AI agent sign as `Human / @<github-handle>`.
 
 ---
 
+## 2026-12-28 · feat/wrapped-loading · Claude Opus 5.6 / @jonathango98
+
+- What: Builds `wrapped.loading` (WRAP-034). The first time a phone opens the unlocked Wrapped, GET `/wrapped` sends a light page: "wrapping things up for you.", lines that change, and a bar that fills over a random wait from `wrapped.loading_min_seconds` to `wrapped.loading_max_seconds`. Then HTMX asks `/wrapped` again and gets only the cards (new partial `wrapped_deck.html`), and "Open Wrapped" shows them. A failed try repeats after `qr.poll_retry_seconds` (DEC-031). A cookie that says only "opened" sends that phone straight to the cards next time. `?open=1` is the link without JavaScript (API-007). With Reduce Motion nothing moves and the bar is hidden (UI-055). The load test waits like the page does. Protected: WRAP-034 in 08 (1.2.0), the route row in 06 (1.18.0), DEC-091 in 13 (1.49.0), two numbers in `game-config.yaml` (1.14.0), the piece in `feature-tree.yaml` (2.8.0). Measured on the PR 124 preview, 300 phones at the same instant: the cards took p95 2.7 to 3.0 s without the screen and 0.3 to 0.4 s with it. The light page itself still took p95 2.2 to 2.4 s. If everyone also saves a picture the moment the cards arrive, pictures take p95 4 to 8 s, down from 10 to 12 s.
+- Why: Jonathan asked for a loading screen that spreads out the Wrapped rush and feels like a present, like a birthday page he made.
+- Rule IDs: WRAP-034, WRAP-002, WRAP-001, UI-055, UI-057, API-002, API-007, DEC-031, DEC-091, ARCH-070, AI-013, AI-042, AI-044, ENG-087
+- Status: Done
+- PR: #124
+
 ## 2026-12-28 · chore/load-test-game-day · Claude Opus 5.6 / @jonathango98
 
 - What: The load test now acts out a whole game day (ARCH-072): the join rush, My Code polling, scans, icebreakers, every player page, hall check-in, a paused session, takeaways, and everyone opening Wrapped at once, while ushers, admins, and screens work. Each group passes or fails on its own. `--scale` changes the number of players. New `load_test` numbers in `game-config.yaml` (1.13.0), ARCH-072 in 04 (1.13.0), DEC-089 in 13 (1.47.0), and the piece's text in `feature-tree.yaml` (2.7.1). Adds `zxing-cpp` 3.2.3, dev only, to read the QR pictures. Result for 300 players on the PR 123 preview: 0 of 95,625 requests failed and p95 was 340 ms, but Wrapped (p95 9.9 s) and Home at the pause (p95 2.4 s) were over the 500 ms target. That was before the speed changes below.

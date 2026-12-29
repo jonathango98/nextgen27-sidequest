@@ -1821,3 +1821,71 @@ a.menu-item {
     transition: none;
   }
 }
+
+/* WRAP-034: the first-time loading screen, on the Welcome card. The lines change and the bar fills. */
+.wrapped-loading {
+  margin-bottom: var(--space-4);
+}
+
+.wrapped-loading .wrapped-card-title {
+  text-wrap: balance; /* no single word on the last line */
+}
+
+.wrapped-loading .progress-track,
+.wrapped-loading .button {
+  width: 100%;
+  margin-top: var(--space-4);
+}
+
+.wrapped-line {
+  transition: opacity var(--motion-enter);
+}
+
+.wrapped-line.is-changing {
+  opacity: 0;
+}
+
+/* One dot, two dots, three dots. The hidden dots keep their place, so nothing shifts. */
+.wrapped-dots {
+  display: inline-block;
+  animation: wrapped-dots 1.2s steps(1) infinite;
+}
+
+.wrapped-loading-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  transform-origin: left center;
+  animation: wrapped-fill linear both;
+}
+
+/* The button takes the place of the line and the bar */
+.wrapped-loading.is-ready .wrapped-line,
+.wrapped-loading.is-ready .progress-track {
+  display: none;
+}
+
+@keyframes wrapped-dots {
+  0% {
+    clip-path: inset(0 66.6% 0 0);
+  }
+  33% {
+    clip-path: inset(0 33.3% 0 0);
+  }
+  66% {
+    clip-path: none;
+  }
+}
+
+@keyframes wrapped-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* UI-055: nothing moves, so a full bar would look finished. The changing lines are enough. */
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-loading .progress-track {
+    display: none;
+  }
+}
