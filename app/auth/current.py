@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from fastapi import Request
 
 from app.auth.session import session_public_id
-from app.db import connect
+from app.db import request_db
 from app.services import points
 
 
@@ -23,8 +23,7 @@ def get_current_player(request: Request) -> CurrentPlayer:
     public_id = session_public_id(request)
     if public_id is None:
         raise LoginRequired
-    conn = connect(request.app.state.db_path)
-    try:
+    with request_db(request) as conn:
         row = conn.execute(
             "SELECT id, public_id FROM player WHERE public_id = ?", (public_id,)
         ).fetchone()
@@ -34,8 +33,6 @@ def get_current_player(request: Request) -> CurrentPlayer:
         return CurrentPlayer(
             public_id=row["public_id"], score=points.score(conn, row["id"])
         )
-    finally:
-        conn.close()
 
 
 def is_logged_in(request: Request) -> bool:

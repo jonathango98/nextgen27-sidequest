@@ -4,6 +4,7 @@ import os
 import re
 import sqlite3
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import Request
@@ -39,12 +40,20 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 def get_db(request: Request) -> Iterator[sqlite3.Connection]:
-    """FastAPI dependency: one connection per request."""
+    """FastAPI dependency: one connection per request, the one app/main.py already opened."""
+    shared = getattr(request.state, "db", None)
+    if shared is not None:
+        yield shared  # app/main.py closes it
+        return
     conn = connect(request.app.state.db_path)
     try:
         yield conn
     finally:
         conn.close()
+
+
+# The same connection for code outside a route's own arguments: the login checks and the templates.
+request_db = contextmanager(get_db)
 
 
 def _migration_files(migrations_dir: Path) -> list[tuple[int, Path]]:

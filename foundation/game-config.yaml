@@ -2,8 +2,8 @@
 #
 # Status: Active
 # Owner: Jonathan (@jonathango98)
-# Version: 1.12.0
-# Last updated: 2026-12-09
+# Version: 1.13.0
+# Last updated: 2026-12-28
 # Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 #
 # How to read this file
@@ -130,6 +130,11 @@ load_test:
   signups: 300                        # ARCH-072 PROPOSED (DEC-049): fake players who join in the join moment (ARCH-071)
   signup_spread_seconds: 60           # ARCH-072 PROPOSED (DEC-049): the sign-ups are spread over this long
   play_minutes: 10                    # ARCH-072 PROPOSED (DEC-049): how long the joined players keep playing afterwards
+  ushers: 10                          # ARCH-072 PROPOSED (DEC-089): ushers scanning at booths the whole time
+  admins: 3                           # ARCH-072 PROPOSED (DEC-089): admins using the console the whole time
+  screens: 2                          # ARCH-072 PROPOSED (DEC-089): main screens, next to one hall check-in screen
+  player_action_every_seconds: 60     # ARCH-072 PROPOSED (DEC-089): each player scans a friend and opens a page this often
+  staff_action_every_seconds: 10      # ARCH-072 PROPOSED (DEC-089): each usher and admin does something this often
   p95_target_ms: 500                  # ARCH-070 PROPOSED: 95% of requests must finish faster than this
 
 ui:

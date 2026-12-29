@@ -20,7 +20,12 @@ Player = Annotated[CurrentPlayer, Depends(get_current_player)]
 Db = Annotated[sqlite3.Connection, Depends(get_db)]
 
 
-def _my_cards(request: Request, player: CurrentPlayer, conn: sqlite3.Connection):
+def _my_cards(
+    request: Request,
+    player: CurrentPlayer,
+    conn: sqlite3.Connection,
+    church: bool = True,
+):
     """The player's own six cards, or () while Wrapped is locked (WRAP-002)."""
     if not wrapped_service.is_unlocked(conn):
         return ()
@@ -30,7 +35,9 @@ def _my_cards(request: Request, player: CurrentPlayer, conn: sqlite3.Connection)
         (player.public_id,),
     ).fetchone()
     # WRAP-010: the player's own numbers and totals that name nobody (WRAP-016).
-    numbers = wrapped_service.numbers(conn, me["id"], request.app.state.config)
+    numbers = wrapped_service.numbers(
+        conn, me["id"], request.app.state.config, church=church
+    )
     return wrapped_service.cards(me["first_name"], numbers)
 
 
@@ -48,7 +55,7 @@ def card_image(n: int, request: Request, player: Player, conn: Db):
 
     Locked, or a card that isn't 1 to 6, is NOT_FOUND, the same as the page showing no card.
     """
-    cards = _my_cards(request, player, conn)
+    cards = _my_cards(request, player, conn, church=n == 6)  # only card 6 shows it
     if not 1 <= n <= len(cards):
         raise HTTPException(404)
     return Response(

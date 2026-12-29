@@ -5,6 +5,7 @@ A score is always the sum of the point ledger (DATA-030), so the boards store no
 
 import math
 import sqlite3
+import threading
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -107,6 +108,36 @@ def top_players(conn: sqlite3.Connection, cfg: dict) -> list[PlayerRow]:
     ]
 
 
+# The last ranking worked out, as (key, {public_id: place}). Places only, never scores (DATA-030).
+_ranking: tuple[tuple | None, dict[str, int]] = (None, {})
+_ranking_lock = threading.Lock()
+
+
+def _places(conn: sqlite3.Connection) -> dict[str, int]:
+    """Every player's place, ranked once per ledger change instead of once per viewer.
+
+    The key is the newest ledger row, read on every call. Any award, revoke, or undo adds a row
+    (DATA-030), so a change shows on the very next request.
+    """
+    global _ranking
+    # The key is read inside the lock, so phones arriving together wait for one ranking.
+    with _ranking_lock:
+        file = conn.execute("PRAGMA database_list").fetchone()["file"]
+        newest = conn.execute(
+            "SELECT id, player_id, amount, created_at FROM point_ledger"
+            " ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        key = (file, *(newest or ()))
+        if _ranking[0] != key:
+            rows = conn.execute(
+                f"SELECT p.public_id FROM ({_TOTALS}) t JOIN player p ON p.id = t.player_id"
+                " ORDER BY t.score DESC, t.last_at, t.last_id, p.id",
+                (points.JOIN_REASON,),
+            )
+            _ranking = (key, {r["public_id"]: n for n, r in enumerate(rows, start=1)})
+        return _ranking[1]
+
+
 def own_standing(
     conn: sqlite3.Connection, cfg: dict, public_id: str
 ) -> Standing | None:
@@ -114,26 +145,19 @@ def own_standing(
 
     Nothing while in_app_leaderboard is off. With it on: the place in the top in_app_rank_top_n,
     else the top percent rounded up down to in_app_percent_cutoff, else nothing. Only the
-    player's own standing is read, so no other score can reach a phone (SAFE-028). The order
+    player's own standing is returned, so no other score can reach a phone (SAFE-028). The order
     is the main screen's, over every player with points (GAME-084).
     """
     if not cfg["in_app_leaderboard"]:
         return None
     check_config(cfg)
-    row = conn.execute(
-        "SELECT place, total FROM ("
-        " SELECT p.public_id,"
-        " row_number() OVER (ORDER BY t.score DESC, t.last_at, t.last_id, p.id) AS place,"
-        " count(*) OVER () AS total"
-        f" FROM ({_TOTALS}) t JOIN player p ON p.id = t.player_id"
-        ") WHERE public_id = ?",
-        (points.JOIN_REASON, public_id),
-    ).fetchone()
-    if row is None:
+    places = _places(conn)
+    place = places.get(public_id)
+    if place is None:
         return None
-    if row["place"] <= cfg["in_app_rank_top_n"]:
-        return Standing(place=row["place"])
-    top_percent = math.ceil(Fraction(row["place"] * 100, row["total"]))
+    if place <= cfg["in_app_rank_top_n"]:
+        return Standing(place=place)
+    top_percent = math.ceil(Fraction(place * 100, len(places)))
     if top_percent <= cfg["in_app_percent_cutoff"]:
         return Standing(top_percent=top_percent)
     return None
@@ -158,18 +182,19 @@ def church_average(conn: sqlite3.Connection, cfg: dict, church_id: int) -> int |
     church_min_players, since then it has no score on the board either (GAME-082).
     """
     check_config(cfg)
-    rows = conn.execute(
-        "SELECT p.church_id, t.score"
-        f" FROM ({_TOTALS}) t JOIN player p ON p.id = t.player_id"
-        " WHERE t.earned > 0",
-        (points.JOIN_REASON,),
-    ).fetchall()
-    mine = [r["score"] for r in rows if r["church_id"] == church_id]
-    if len(mine) < max(cfg["church_min_players"], 1):
+    # GAME-089: only active players count, the ones with points beyond joining, as in _TOTALS.
+    total, count, mine, mine_count = conn.execute(
+        "SELECT sum(t.score), count(*), sum(t.score) FILTER (WHERE p.church_id = :church),"
+        " count(*) FILTER (WHERE p.church_id = :church)"
+        " FROM (SELECT player_id, sum(amount) AS score FROM point_ledger GROUP BY player_id"
+        " HAVING sum(CASE WHEN reason_code = :join THEN 0 ELSE amount END) > 0) t"
+        " JOIN player p ON p.id = t.player_id",
+        {"church": church_id, "join": points.JOIN_REASON},
+    ).fetchone()
+    if mine_count < max(cfg["church_min_players"], 1):
         return None
-    average = Fraction(sum(r["score"] for r in rows), len(rows))
     k = cfg["church_score_prior_players"]
-    return shown(church_score(sum(mine), len(mine), k, average))
+    return shown(church_score(mine, mine_count, k, Fraction(total, count)))
 
 
 def top_churches(conn: sqlite3.Connection, cfg: dict) -> list[ChurchRow]:

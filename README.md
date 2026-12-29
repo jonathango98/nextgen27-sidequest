@@ -65,6 +65,7 @@ Has an open branch. Newest first: add your row at the top in the first commit on
 
 | Feature | Branch | PR | Started | By |
 |---|---|---|---|---|
+| Load test of a full game day: players, ushers, admins, and screens at once (`ready.load-test`) | `chore/load-test-game-day` | #123 | 2026-12-28 | Claude Opus 5.6 / @jonathango98 |
 
 ### Planned
 

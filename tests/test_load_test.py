@@ -1,21 +1,24 @@
 import asyncio
-import time
+import copy
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx2
 import pytest
+import segno
 from fastapi.testclient import TestClient
 
-from app.auth import session
+from app.auth import screen_key, session
 from app.config import load_config
 from app.db import connect
 from app.main import create_app
-from app.services import qr
+from app.services import qr, staff
 from scripts import load_test as lt
 
 # Fake data only (ENG-047, SAFE-030).
 FAKE_SESSION_KEY = "test-only-fake-session-key"
 FAKE_QR_KEY = "test-only-fake-signing-key"
+FAKE_SCREEN_KEY = "test-only-fake-screen-key"
+FAKE_PASSWORD = "test-only-fake-password"
 CHURCHES = ("Example Church A", "Example Church B")
 STAGING = "https://staging.example.test"
 
@@ -47,6 +50,11 @@ def test_arch_072_profile_reads_config():
     assert profile.spread_seconds == cfg["load_test"]["signup_spread_seconds"]
     assert profile.play_seconds == cfg["load_test"]["play_minutes"] * 60
     assert profile.p95_target_ms == cfg["load_test"]["p95_target_ms"]
+    assert profile.ushers == cfg["load_test"]["ushers"]
+    assert profile.admins == cfg["load_test"]["admins"]
+    assert profile.screens == cfg["load_test"]["screens"]
+    doubled = lt.profile_from_config(cfg, scale=2)
+    assert doubled.signups == 2 * profile.signups
 
 
 def test_arch_070_p95_is_nearest_rank():
@@ -60,7 +68,16 @@ def test_arch_070_summary_passes_under_target():
     target = load_config()["load_test"]["p95_target_ms"]
     lines, passed = lt.summarize(_results([target / 2] * 20), target)
     assert passed
-    assert lines[-len(lt.NOT_TESTED_YET) - 1].startswith("PASS")
+    assert lines[-1].startswith("PASS all")
+
+
+def test_arch_070_slow_group_fails_even_when_most_requests_are_fast():
+    target = load_config()["load_test"]["p95_target_ms"]
+    slow = [lt.Result("admin", "GET /admin", target * 2, True)]
+    lines, passed = lt.summarize(_results([target / 2] * 99) + slow, target)
+    assert not passed
+    assert any(line.startswith("PASS all") for line in lines)
+    assert any(line.startswith("FAIL admin") for line in lines)
 
 
 def test_arch_070_summary_fails_over_target():
@@ -91,28 +108,64 @@ def test_dec_031_summary_passes_when_retry_worked():
     assert "Failed: 1 x GET /code/qr: ConnectError, worked on retry" in lines
 
 
+def _svg(payload):
+    return segno.make(payload).svg_inline(border=4, omitsize=True, title="My Code")
+
+
+def test_arch_020_reads_the_code_from_the_page():
+    payload = "SQ1.P.FakePlayerId.123456"
+    assert lt.read_code(_svg(payload)) == payload
+
+
+def _run(coroutine):
+    # Its own thread: the browser tests leave an event loop running in this one.
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(asyncio.run, coroutine).result()
+
+
+def _tiny_day(transport):
+    """A few phones and quick polls, not the real profile, so the test is short."""
+    cfg = copy.deepcopy(load_config())
+    cfg["qr"] |= {"incoming_poll_seconds": 0.1, "poll_retry_seconds": 0.01}
+    cfg["main_screen"]["rotate_seconds"] = 0.2
+    profile = lt.Profile(
+        signups=6,
+        spread_seconds=0,
+        play_seconds=4,
+        p95_target_ms=1,
+        ushers=2,
+        admins=2,
+        screens=1,
+        player_every_seconds=0.4,
+        staff_every_seconds=0.1,
+    )
+    logins = {role: (user, FAKE_PASSWORD) for user, role, _ in staff.PREVIEW_ACCOUNTS}
+    return lt.Day("https://testserver", profile, cfg, logins, transport)
+
+
 def test_dec_031_failed_refresh_is_retried_once():
     calls = []
 
     def answer(request):
         calls.append(request.url.path)
-        if request.url.path == "/code/qr" and calls.count("/code/qr") == 1:
+        if len(calls) == 1:
             raise httpx2.ConnectError("fake dropped connection")
-        return httpx2.Response(200, text="no refresh delay here")
+        return httpx2.Response(200, text=f"load delay:30s {_svg('fake')}")
 
     async def go():
-        results = []
-        transport = httpx2.MockTransport(answer)
-        async with httpx2.AsyncClient(base_url=STAGING, transport=transport) as c:
-            # Tiny waits so the test is quick. Not the real refresh times.
-            await lt.Phone(c, results).play(time.monotonic() + 0.3, 0.05, 0.01)
-        return results
+        player = lt.Player(_tiny_day(httpx2.MockTransport(answer)), 0)
+        await player.refresh_code()
+        await player.client.aclose()
+        return player.day.results
 
-    with ThreadPoolExecutor(1) as pool:  # the browser tests leave a loop running
-        results = pool.submit(asyncio.run, go()).result()
-    first, retry = results[1], results[2]
+    first, retry = _run(go())
     assert (first.route, first.ok, first.recovered) == ("GET /code/qr", False, True)
     assert (retry.route, retry.ok) == ("GET /code/qr retry", True)
+
+
+def test_safe_030_staff_passwords_come_from_the_environment():
+    with pytest.raises(lt.LoadTestError):
+        lt.staff_logins({})
 
 
 def test_arch_070_summary_fails_with_no_requests():
@@ -126,42 +179,61 @@ def app(monkeypatch, tmp_path):
     monkeypatch.setenv("SQ_DB_PATH", str(db_path))
     monkeypatch.setenv(session.KEY_ENV, FAKE_SESSION_KEY)
     monkeypatch.setenv(qr.KEY_ENV, FAKE_QR_KEY)
+    monkeypatch.setenv(screen_key.KEY_ENV, FAKE_SCREEN_KEY)
     app = create_app()
     with TestClient(app):  # runs the migrations
         conn = connect(db_path)
         conn.executemany(
             "INSERT INTO church (name) VALUES (?)", [(n,) for n in CHURCHES]
         )
+        for username, role, _ in staff.PREVIEW_ACCOUNTS:
+            staff.create_account(conn, username, FAKE_PASSWORD, role)
         conn.close()
         yield app, db_path
 
 
-def test_arch_072_fake_players_join_then_open_my_code(app):
+def test_arch_072_whole_game_day(app):
     app, db_path = app
-    cfg = load_config()
-    # A tiny run, not the real profile: a few phones, no spread, a moment of play.
-    profile = lt.Profile(signups=3, spread_seconds=0, play_seconds=0.1, p95_target_ms=1)
-    transport = httpx2.ASGITransport(app=app)
-    # Its own thread: the browser tests leave an event loop running in this one.
-    with ThreadPoolExecutor(1) as pool:
-        run = lt.run("https://testserver", profile, cfg, transport)
-        results = pool.submit(asyncio.run, run).result()
+    day = _tiny_day(httpx2.ASGITransport(app=app))
+    results = _run(lt.run(day))
 
     assert all(r.ok for r in results), [r for r in results if not r.ok]
-    routes = [r.route for r in results]
-    for route in (
-        "GET /join",
-        "POST /join details",
-        "POST /join pin",
-        "GET /",
-        "GET /code",
+    seen = {(r.phase, r.route) for r in results}
+    for expected in (
+        ("join", "POST /join pin"),
+        ("play", "GET /code/incoming"),
+        ("play", "POST /scan friend"),
+        ("play", "POST /connections/{id}/answer"),
+        ("checkin", "POST /scan session"),
+        ("paused", "GET /"),
+        ("journal", "POST /journal"),
+        ("login", "POST /login"),
+        ("wrapped", "GET /wrapped/card/{n}.png"),
+        ("usher", "POST /usher/scan"),
+        ("usher", "POST /usher/booth"),
+        ("usher", "POST /usher/box-claim"),
+        ("usher", "POST /usher/hidden-item"),
+        ("admin", "POST /admin/players/{id}/undo"),
+        ("screen", "GET /screen/checkin/{id}"),
+        ("screen", "GET /screen/recap"),
     ):
-        assert routes.count(route) == profile.signups
+        assert expected in seen
+    # Every page a player or an admin can open was opened.
+    assert {("play", f"GET {page}") for page in lt.PLAYER_PAGES} <= seen
+    assert {("admin", f"GET {page}") for page in lt.ADMIN_PAGES} <= seen
 
     conn = connect(db_path)
     players = conn.execute("SELECT first_name, is_under_18 FROM player").fetchall()
+    counts = {
+        table: conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+        for table in ("connection", "icebreaker_answer", "takeaway")
+    }
     conn.close()
-    assert len(players) == profile.signups
+    assert len(players) == day.profile.signups
+    # SAFE-030: fake adults only.
     assert all(
         p["first_name"] == lt.FIRST_NAME and not p["is_under_18"] for p in players
     )
+    assert counts["connection"] > 0
+    assert counts["icebreaker_answer"] > counts["connection"]  # both phones answered
+    assert counts["takeaway"] == day.profile.signups

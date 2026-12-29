@@ -171,8 +171,9 @@ def history(conn: sqlite3.Connection, player_id: int) -> list[PointEntry]:
     """Every points entry of this player, newest first, so an admin can undo one (DEC-085)."""
     rows = conn.execute(
         "SELECT l.id, l.amount, l.reason_code, l.note, l.created_at,"
-        " EXISTS (SELECT 1 FROM point_ledger u WHERE u.source_type = 'point_ledger'"
-        " AND u.source_id = l.id) AS undone"
+        # IN reads the ledger once for the whole list. EXISTS read it again for every entry.
+        " l.id IN (SELECT source_id FROM point_ledger"
+        " WHERE source_type = 'point_ledger') AS undone"
         " FROM point_ledger l WHERE l.player_id = ? ORDER BY l.id DESC",
         (player_id,),
     ).fetchall()

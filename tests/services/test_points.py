@@ -449,3 +449,11 @@ def test_game_103_undo_works_while_paused_or_off(conn, player, admin, state):
     set_state(conn, state)
     _undo(conn, player, admin, earned)
     assert score(conn, player) == 0
+
+
+def test_data_034_score_reads_only_the_players_own_entries(conn, player):
+    plan = conn.execute(
+        "EXPLAIN QUERY PLAN SELECT sum(amount) FROM point_ledger WHERE player_id = ?",
+        (player,),
+    ).fetchone()["detail"]
+    assert "COVERING INDEX point_ledger_player" in plan

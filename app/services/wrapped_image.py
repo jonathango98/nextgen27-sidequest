@@ -75,6 +75,7 @@ def _drawable(text: str, font: ImageFont.FreeTypeFont) -> str:
     missing = font.getmask(NOTDEF)
     box = (missing.size, bytes(missing))
 
+    @cache  # one glyph render per different character
     def drawn(ch: str) -> bool:
         mask = font.getmask(ch)
         return ch.isspace() or (mask.size, bytes(mask)) != box
@@ -173,5 +174,5 @@ def render(card: Card) -> bytes:
         anchor="ls",
     )
     out = io.BytesIO()
-    image.save(out, format="PNG", optimize=True)
+    image.save(out, format="PNG")
     return out.getvalue()

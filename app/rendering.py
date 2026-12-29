@@ -8,7 +8,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from jinja2.runtime import Context
 
-from app.db import connect
+from app.db import request_db
 from app.services.game_state import BANNERS, current_state
 
 APP_DIR = Path(__file__).resolve().parent
@@ -26,11 +26,8 @@ def game_state(context: Context) -> str:
     # ARCH-042: read fresh for every page, never kept between requests. Kept only for the rest of
     # this page, so the banner and the buttons always agree.
     if not hasattr(request.state, "game_state"):
-        conn = connect(request.app.state.db_path)
-        try:
+        with request_db(request) as conn:
             request.state.game_state = current_state(conn)
-        finally:
-            conn.close()
     return request.state.game_state
 
 
