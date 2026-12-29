@@ -289,6 +289,15 @@ def test_wrap_030_church_recap_off_in_config_shows_no_church_lines(conn, ids):
     assert len(wrapped.cards("Test", n)[5].lines) == 1
 
 
+def test_wrap_033_cards_1_to_5_need_no_church_totals(conn, ids):
+    _earn(conn, ids["testpid01"], "booth_visit", 10)
+    _meet(conn, ids, "testpid01", "testpid03")
+    me = ids["testpid01"]
+    full = wrapped.numbers(conn, me, CONFIG)
+    short = wrapped.numbers(conn, me, CONFIG, church=False)
+    assert wrapped.cards("Test", short)[:5] == wrapped.cards("Test", full)[:5]
+
+
 def test_game_089_church_average_matches_the_main_screen(conn, ids):
     for player, amount in (("testpid01", 40), ("testpid02", 10), ("testpid03", 70)):
         _earn(conn, ids[player], "booth_visit", amount)

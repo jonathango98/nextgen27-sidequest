@@ -187,8 +187,10 @@ def _church_recap(conn: sqlite3.Connection, church_id: int) -> tuple[int, int]:
     Played means points beyond joining, the same active players as church score (GAME-089).
     """
     played = conn.execute(
-        "SELECT count(*) FROM player p WHERE p.church_id = ? AND EXISTS ("
-        " SELECT 1 FROM point_ledger l WHERE l.player_id = p.id AND l.reason_code <> ?"
+        # One pass over the ledger: a subquery per player scans it once for each of them.
+        "SELECT count(*) FROM (SELECT 1 FROM point_ledger l"
+        " JOIN player p ON p.id = l.player_id"
+        " WHERE p.church_id = ? AND l.reason_code <> ?"
         " GROUP BY l.player_id HAVING sum(l.amount) > 0)",
         (church_id, points.JOIN_REASON),
     ).fetchone()[0]
@@ -227,8 +229,14 @@ def collection(
     return verses, found.get(FOOD, 0), top
 
 
-def numbers(conn: sqlite3.Connection, player_id: int, config: dict) -> Numbers:
-    """Everything cards 2, 4, 5, and 6 show for this player. Read only (WRAP-001)."""
+def numbers(
+    conn: sqlite3.Connection, player_id: int, config: dict, *, church: bool = True
+) -> Numbers:
+    """Everything cards 2, 4, 5, and 6 show for this player. Read only (WRAP-001).
+
+    church=False leaves out card 6's church average and recap, which read every player's
+    points, for a picture of cards 1 to 5.
+    """
     me = conn.execute(
         "SELECT p.church_id, c.name FROM player p JOIN church c ON c.id = p.church_id"
         " WHERE p.id = ?",
@@ -246,7 +254,7 @@ def numbers(conn: sqlite3.Connection, player_id: int, config: dict) -> Numbers:
         " (SELECT count(DISTINCT church_id) FROM player) AS churches,"
         " (SELECT count(*) FROM player) AS players"
     ).fetchone()
-    church_recap = config["wrapped"]["church_recap"]
+    church_recap = church and config["wrapped"]["church_recap"]
     played, church_met = (
         _church_recap(conn, me["church_id"]) if church_recap else (None, None)
     )
