@@ -4,6 +4,7 @@ import os
 import re
 import sqlite3
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import Request
@@ -49,6 +50,10 @@ def get_db(request: Request) -> Iterator[sqlite3.Connection]:
         yield conn
     finally:
         conn.close()
+
+
+# The same connection for code outside a route's own arguments: the login checks and the templates.
+request_db = contextmanager(get_db)
 
 
 def _migration_files(migrations_dir: Path) -> list[tuple[int, Path]]:

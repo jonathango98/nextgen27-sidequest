@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from fastapi import Request
 
 from app.auth.staff_session import staff_session_id
-from app.db import connect
+from app.db import request_db
 
 # ARCH-035: which roles may open each kind of staff page. DEC-063: admins can open usher pages too.
 ALLOWED = {"usher": ("usher", "admin"), "admin": ("admin",)}
@@ -32,14 +32,11 @@ def get_current_staff(request: Request) -> CurrentStaff:
     staff_id = staff_session_id(request, hours)
     if staff_id is None:
         raise StaffLoginRequired
-    conn = connect(request.app.state.db_path)
-    try:
+    with request_db(request) as conn:
         row = conn.execute(
             "SELECT id, username, role FROM staff_account WHERE id = ? AND is_active = 1",
             (staff_id,),
         ).fetchone()
-    finally:
-        conn.close()
     # ARCH-036: an account switched off after logging in is logged out on its next page.
     if row is None:
         raise StaffLoginRequired

@@ -1,11 +1,14 @@
 import pytest
+from fastapi import Response
 from fastapi.testclient import TestClient
 
 import app.main as main_module
 from app.auth.current import CurrentPlayer, get_current_player
+from app.auth.session import KEY_ENV, set_session
+from app.auth.staff_session import set_staff_session
 from app.db import connect
 from app.main import create_app
-from app.services import qr
+from app.services import qr, staff
 from app.services.game_state import BANNERS, current_state, set_state
 from tests.conftest import seed_fake_players
 
@@ -108,6 +111,35 @@ def test_game_107_the_check_the_route_and_the_page_share_one_connection(
     assert len(opened) == 1
     with pytest.raises(main_module.sqlite3.ProgrammingError):
         opened[0].execute("SELECT 1")  # closed once the page is sent
+
+
+def test_arch_070_the_login_checks_share_the_connection_too(client, monkeypatch):
+    monkeypatch.setenv(KEY_ENV, "test-only-fake-session-key")
+    client.app.dependency_overrides.clear()  # the real login checks
+    conn = _db(client)
+    admin_id = staff.create_account(conn, "test-admin", "fake-password", "admin")
+    conn.close()
+    cookies = Response()
+    set_session(cookies, FAKE_PLAYER.public_id)
+    set_staff_session(cookies, admin_id, 1)
+    headers = {
+        "Cookie": "; ".join(
+            c.split(";")[0] for c in cookies.headers.getlist("set-cookie")
+        )
+    }
+    opened = []
+
+    def counting(path):
+        opened.append(connect(path))
+        return opened[-1]
+
+    monkeypatch.setattr(main_module, "connect", counting)
+    monkeypatch.setattr("app.db.connect", counting)
+    for page in ("/", "/admin"):
+        opened.clear()
+        response = client.get(page, headers=headers, follow_redirects=False)
+        assert response.status_code == 200
+        assert len(opened) == 1
 
 
 def test_arch_001_the_idle_connection_keeps_the_wal_file_and_blocks_nothing(client):
