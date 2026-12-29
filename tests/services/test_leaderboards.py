@@ -1,4 +1,5 @@
 import math
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import fields
 from fractions import Fraction
 
@@ -364,3 +365,45 @@ def test_game_084_own_place_uses_the_main_screen_tie_break(conn):
     assert leaderboards.own_standing(conn, ON, "fake-1") == leaderboards.Standing(
         place=2
     )
+
+
+def test_game_085_place_is_never_stale_after_a_ledger_change(conn):
+    # DATA-030: the ranking is kept between requests, so each kind of new row must refresh it.
+    first = _player(conn, 1, earned=2 * BOOTH)
+    second = _player(conn, 2, earned=BOOTH)
+
+    def place(n):
+        return leaderboards.own_standing(conn, ON, f"fake-{n}").place
+
+    assert (place(1), place(2)) == (1, 2)
+    _earn(conn, second, 2 * BOOTH, source_id=2)
+    assert (place(1), place(2)) == (2, 1)
+    revoked = points.manual(
+        conn,
+        player_id=second,
+        amount=-2 * BOOTH,
+        note="fake",
+        admin_id=FAKE_ADMIN_ID,
+    )
+    assert (place(1), place(2)) == (1, 2)
+    points.undo(
+        conn, player_id=second, ledger_id=revoked, note="", admin_id=FAKE_ADMIN_ID
+    )
+    assert (place(1), place(2)) == (2, 1)
+    third = _player(conn, 3)
+    assert place(third) == 3
+    assert place(first) == 2
+
+
+def test_game_085_phones_arriving_together_each_get_their_own_place(conn, tmp_path):
+    _crowd(conn, TOP_N)
+
+    def place(n):
+        own = connect(tmp_path / "side-quest.db")
+        try:
+            return leaderboards.own_standing(own, ON, f"fake-{n}").place
+        finally:
+            own.close()
+
+    with ThreadPoolExecutor(TOP_N) as pool:
+        assert list(pool.map(place, range(1, TOP_N + 1))) == list(range(1, TOP_N + 1))
