@@ -667,7 +667,16 @@ async def _spread(day: Day, actions) -> list:
     return await asyncio.gather(*(one(n, a) for n, a in enumerate(actions)))
 
 
+async def _connect(day: Day) -> None:
+    """Open every phone's connection, not timed. 300 at once from one computer takes over a
+    second, which real phones, each on its own, never wait for."""
+    await asyncio.gather(
+        *(p.client.get("/health") for p in day.players), return_exceptions=True
+    )
+
+
 async def _play(day: Day, seconds: float) -> None:
+    await _connect(day)
     until = time.monotonic() + seconds
     for p in day.players:
         p.phase = "play"
@@ -687,6 +696,7 @@ async def _program(day: Day, admin: Admin) -> None:
     await admin.set_game("paused")
     for p in day.players:
         p.phase = "paused"
+    await _connect(day)
     await asyncio.gather(*(p.get("/") for p in day.players))
     await admin.must(await admin.session_action("end", {}))  # GAME-026: game on again
     day.paused = False
