@@ -2,8 +2,8 @@
 
 - Status: PROPOSED (developers confirm at kickoff; constraints marked LOCKED are required whatever the final schema looks like)
 - Owner: Jonathan (@jonathango98)
-- Version: 1.12.0
-- Last updated: 2026-12-16
+- Version: 1.13.0
+- Last updated: 2026-12-28
 
 > Protected file. Changes go in a PR that Jonathan approves (ENG-080).
 
@@ -209,6 +209,7 @@ Rules that a unique constraint cannot express are checked by the points service 
 ## 4. Score
 
 - **DATA-030** [LOCKED] A player's score is the sum of `amount` in PointLedger for that player. Nothing else stores the score as a separate number that could drift. A cached total is allowed only if it is updated in the same transaction as the ledger row.
+- **DATA-034** [PROPOSED] PointLedger has an index on `(player_id, amount)`, so reading a score never reads the whole table. The score is read on every signed-in request (DATA-030, ARCH-070, DEC-090).
 - **DATA-031** [LOCKED] Blind boxes earned is computed from score (GAME-070). It is not stored.
 
 ## 5. Open items
