@@ -39,7 +39,11 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 def get_db(request: Request) -> Iterator[sqlite3.Connection]:
-    """FastAPI dependency: one connection per request."""
+    """FastAPI dependency: one connection per request, the one app/main.py already opened."""
+    shared = getattr(request.state, "db", None)
+    if shared is not None:
+        yield shared  # app/main.py closes it
+        return
     conn = connect(request.app.state.db_path)
     try:
         yield conn

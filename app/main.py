@@ -87,28 +87,33 @@ async def lifespan(app: FastAPI):
             wrapped_service.seed_preview(conn, app.state.config)
             # UI-060: last, so it can act on what the seeds above made.
             dashboard_preview.seed_preview(conn, app.state.config)
+        # Kept open, idle, until the app stops. When the last connection closes, SQLite copies the
+        # whole -wal file into the database and deletes it, which made quiet moments slow.
+        yield
     finally:
         conn.close()
-    yield
 
 
-def _apply_auto_pause(app: FastAPI) -> None:
+def _open_and_auto_pause(app: FastAPI) -> sqlite3.Connection | None:
+    """The request's connection, after the auto-pause check. None if either one failed."""
     db_path = getattr(app.state, "db_path", None)
     if db_path is None:  # the app has not started, as in some tests
-        return
+        return None
+    conn = None
     try:
         conn = connect(db_path)
-        try:
-            sessions.apply_auto_pause(
-                conn,
-                sessions.now_utc(),
-                app.state.config["game"]["auto_pause_schedule"],
-            )
-        finally:
-            conn.close()
+        sessions.apply_auto_pause(
+            conn,
+            sessions.now_utc(),
+            app.state.config["game"]["auto_pause_schedule"],
+        )
+        return conn
     except sqlite3.Error:
         # OPS-001: a backup to the admin's Pause button, so it never breaks a page.
         log.exception("auto-pause check failed")
+        if conn is not None:
+            conn.close()
+        return None
 
 
 def _logged_in(request: Request) -> bool:
@@ -170,9 +175,16 @@ def create_app() -> FastAPI:
     async def auto_pause(request: Request, call_next):
         # GAME-107: before anything reads the game state, so this request already sees the
         # pause (ARCH-042). No timer thread, so a restart can't skip a start time.
-        if not request.url.path.startswith(NO_AUTO_PAUSE_PATHS):
-            await run_in_threadpool(_apply_auto_pause, app)
-        return await call_next(request)
+        if request.url.path.startswith(NO_AUTO_PAUSE_PATHS):
+            return await call_next(request)
+        # The route and its page reuse this connection: opening one costs far more than a read.
+        request.state.db = await run_in_threadpool(_open_and_auto_pause, app)
+        try:
+            return await call_next(request)
+        finally:
+            conn, request.state.db = request.state.db, None
+            if conn is not None:
+                conn.close()
 
     @app.exception_handler(LoginRequired)
     def login_required(request: Request, exc: LoginRequired):
