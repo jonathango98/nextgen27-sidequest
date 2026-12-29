@@ -83,14 +83,14 @@
   var FADE_MS = 350;
   var LINES = [
     "cutting the paper…",
-    "finding the end of the tape…",
-    "counting your new friends…",
+    "finding the tape…",
+    "counting new friends…",
     "folding the corners…",
     "untangling the ribbon…",
-    "replaying the high fives…",
+    "replaying high fives…",
     "picking the perfect bow…",
     "writing your name tag…",
-    "sneaking in some confetti…",
+    "sneaking in confetti…",
   ];
 
   function load(screen) {
