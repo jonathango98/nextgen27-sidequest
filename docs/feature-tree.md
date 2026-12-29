@@ -5,7 +5,7 @@
 
 Every planned piece of work and what it needs first (ENG-105 to ENG-108), grouped by the week it is due (PRD-054). Pieces flow left to right in time: finishing one unlocks the pieces it points to. Run `/pick-task` to claim one.
 
-**Working** 52 · **In progress** 1 · **Ready** 2 · **Waiting** 0 · **Needs decision** 0
+**Working** 53 · **In progress** 0 · **Ready** 2 · **Waiting** 0 · **Needs decision** 0
 
 Colors: green Working, blue In progress, gold Ready, gray Waiting, red dashed Needs decision.
 
@@ -189,8 +189,7 @@ flowchart LR
   classDef ready fill:#fff4d6,stroke:#a87400,stroke-width:3px,color:#14151a
   classDef waiting fill:#f1f0eb,stroke:#c3c0b6,color:#545a66
   classDef decision fill:#fdeeec,stroke:#b42318,stroke-dasharray:4 3,color:#14151a
-  class admin_audit_view,admin_award_revoke,admin_desktop,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_close_redemption,blind_box_handout,checkin_hall,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booth_answers,explore_booths,explore_items,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,recap_screen,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console,wrapped_cards,wrapped_collection,wrapped_save_image,wrapped_stat_cards working
-  class wrapped_loading in_progress
+  class admin_audit_view,admin_award_revoke,admin_desktop,admin_players,admin_setup,app_foundation,auth_join_login,blind_box_close_redemption,blind_box_handout,checkin_hall,checkin_sessions,checkin_window,code_my_code,connections_answers,connections_meet,connections_scanner_camera,connections_table,connections_verse_picker,explore_booth_answers,explore_booths,explore_items,game_state_auto_pause,game_state_controls,game_state_core,home_pages,infra_hosting,journal_notes,journal_share_review,leaderboards_in_app,leaderboards_screen,look_base,look_kairos,look_motion,look_screens,points_audit_log,points_ledger,points_score,ready_backups,ready_load_test,ready_logout,ready_rate_limits,ready_retention,recap_screen,screen_main,screens_skeleton,staff_accounts,staff_login,usher_console,wrapped_cards,wrapped_collection,wrapped_loading,wrapped_save_image,wrapped_stat_cards working
   class photobooth_points,photobooth_screen ready
 ```
 
@@ -212,7 +211,7 @@ flowchart LR
 
 ## In progress
 
-- `wrapped.loading`: The first time you open Wrapped, a short "Wrapping things up for you" screen plays before your cards are ready to open. It also keeps the app fast, because phones ask for their cards at slightly different moments.
+- None
 
 ## Needs a decision
 
